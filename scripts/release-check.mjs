@@ -32,7 +32,9 @@ for (const [label, args] of [
   const code = await new Promise(resolve => child.on('exit', resolve));
   fs.closeSync(log);
   console.log(`${label}: exit ${code}`);
-  console.log(fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).slice(-5).join('\n'));
+  let output = fs.readFileSync(file, 'utf8');
+  for (const [name, value] of Object.entries(env)) if (/PASSWORD|SECRET|KEY/.test(name) && value) output = output.split(value).join('[redacted]');
+  console.log(output.trim().split(/\r?\n/).slice(code === 0 ? -5 : -40).join('\n'));
   if (code !== 0) { console.error(`See ${file}`); process.exit(1); }
 }
 console.log('All release source checks passed. Evidence: ' + dir);

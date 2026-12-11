@@ -217,7 +217,7 @@ async function waitForHealth(url, timeoutMs = 180_000, failed = () => null) {
 }
 
 async function startServer() {
-  db = await startEmbeddedPostgres(process.env);
+  db = await startEmbeddedPostgres(process.env, { onLog: process.env.CI ? (message) => console.log("[test database]", message) : undefined });
   await migrate(process.env, { log: () => {} });
   if (BASE) return;
   BASE = `http://localhost:${PORT}`;
@@ -1891,7 +1891,7 @@ try {
   await main();
 } catch (e) {
   results.fail++;
-  results.failures.push(`fatal: ${e.stack ?? e}`);
+  results.failures.push(`fatal: ${e?.stack ?? String(e)}`);
   console.error(e);
 } finally {
   await stopServer();

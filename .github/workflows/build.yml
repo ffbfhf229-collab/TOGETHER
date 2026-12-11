@@ -33,8 +33,7 @@ jobs:
           TOGETHER_APP_URL: ${{ vars.TOGETHER_APP_URL }}
         run: node scripts/release-preflight.mjs
   desktop:
-    needs: source
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER'
     strategy:
       fail-fast: false
       matrix:
@@ -87,8 +86,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   android:
-    needs: source
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -107,6 +105,11 @@ jobs:
           java-version: '17'
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools' 'emulator' 'system-images;android-35;default;x86_64'
+      - name: Validate production backend before Android release build
+        if: inputs.mode != 'qa'
+        env:
+          TOGETHER_APP_URL: ${{ vars.TOGETHER_APP_URL }}
+        run: node scripts/release-preflight.mjs
       - name: Restore persistent release signing key
         if: inputs.mode != 'qa'
         env:
@@ -132,7 +135,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   draft:
-    needs: [desktop, android]
+    needs: [source, desktop, android]
     if: startsWith(github.ref, 'refs/tags/v') && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
