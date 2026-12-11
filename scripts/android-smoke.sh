@@ -13,17 +13,27 @@ else
   package=app.together.mobile
 fi
 "$sdk/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/together-android-avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo 'no' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --name together-smoke --package 'system-images;android-35;default;x86_64' --force
 # Standard hosted Ubuntu runners provide /dev/kvm; no paid or self-hosted runner.
 sudo chmod a+rw /dev/kvm
-emulator -avd together-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/together-emulator.log 2>&1 &
+emulator -avd together-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -accel on -memory 1536 -cores 2 > /tmp/together-emulator.log 2>&1 &
 emulator_pid=$!
 cleanup() {
+  result=$?
+  if [ "$result" != 0 ]; then
+    echo 'Android emulator diagnostic output:'
+    tail -n 70 /tmp/together-emulator.log || true
+    adb logcat -d -b crash 2>/dev/null | tail -n 40 || true
+  fi
   adb emu kill >/dev/null 2>&1 || true
   if [ -n "${fixture_pid:-}" ]; then kill "$fixture_pid" 2>/dev/null || true; fi
   if [ -n "${emulator_pid:-}" ]; then kill "$emulator_pid" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
+sleep 5
+if ! kill -0 "$emulator_pid" 2>/dev/null; then echo 'Emulator exited before connecting'; exit 1; fi
 timeout 180 adb wait-for-device
 timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
 adb shell input keyevent 82

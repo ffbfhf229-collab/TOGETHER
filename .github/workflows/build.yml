@@ -9,6 +9,10 @@ on:
         type: choice
         options: [qa, release]
         default: qa
+      qa_android_only:
+        description: Run only Android QA diagnostics; cannot create a release
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -16,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   source:
-    if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER'
+    if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER' && (inputs.qa_android_only != true || inputs.mode != 'qa')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -35,7 +39,7 @@ jobs:
           TOGETHER_APP_URL: ${{ vars.TOGETHER_APP_URL }}
         run: node scripts/release-preflight.mjs
   desktop:
-    if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER'
+    if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER' && (inputs.qa_android_only != true || inputs.mode != 'qa')
     strategy:
       fail-fast: false
       matrix:
@@ -107,6 +111,8 @@ jobs:
           java-version: '17'
       - name: Install official Android command-line tools
         run: bash scripts/setup-android-sdk.sh
+      - name: Android emulator system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libpulse0 libnss3 libx11-6 libxcb1 libxcb-cursor0 libxkbcommon-x11-0 libdbus-1-3
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools' 'emulator' 'system-images;android-35;default;x86_64'
       - name: Validate production backend before Android release build
