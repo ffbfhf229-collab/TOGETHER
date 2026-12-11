@@ -115,7 +115,9 @@ function periodEnd(sub: Stripe.Subscription): Date | null {
 /** Writes a Stripe subscription into our table. Idempotent. */
 export async function syncSubscription(sub: Stripe.Subscription) {
   const priceId = sub.items?.data?.[0]?.price?.id ?? null;
-  const plan = planForPrice(priceId) ?? ((sub.metadata?.plan as PaidPlan | undefined) || null);
+  // Entitlements come from the configured Price catalog, never from metadata
+  // on an unrelated product in the same Stripe account.
+  const plan = planForPrice(priceId);
   if (!plan || !(plan in PLANS)) {
     console.warn(`[billing] subscription ${sub.id} has an unknown price ${priceId}; ignored`);
     return;

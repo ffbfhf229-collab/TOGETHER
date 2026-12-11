@@ -1,7 +1,7 @@
 import "server-only";
 import { asSystem, type Tx } from "./db";
 import crypto from "node:crypto";
-import { hashPassword, verifyPassword, randomToken, sha256, hmac } from "./crypto";
+import { hashPassword, verifyPassword, passwordNeedsUpgrade, randomToken, sha256, hmac } from "./crypto";
 import { createSession } from "./auth";
 import { sendMail, MailError } from "./mail";
 import { env } from "./env";
@@ -168,7 +168,16 @@ export async function login(email: string, password: string, userAgent: string |
   if (user.status === "banned") {
     throw new ApiError(403, "banned", `This account was banned for breaking the community guidelines.${user.status_reason ? ` Reason: ${user.status_reason}` : ""}`);
   }
-  const session = await asSystem((tx) => createSession(tx, user.id, userAgent));
+  const upgradedHash = passwordNeedsUpgrade(user.password_hash) ? await hashPassword(password) : null;
+  const session = await asSystem(async (tx) => {
+    // A concurrent password reset must not be overwritten by a legacy-hash
+    // upgrade or followed by a new session authenticated with the old password.
+    const [current] = await tx`select id from public.users
+      where id = ${user.id} and password_hash = ${user.password_hash} and deleted_at is null for update`;
+    if (!current) throw new ApiError(401, "invalid_credentials", "E-mail or password is incorrect.");
+    if (upgradedHash) await tx`update public.users set password_hash = ${upgradedHash} where id = ${user.id}`;
+    return createSession(tx, user.id, userAgent);
+  });
   return { userId: user.id, session };
 }
 

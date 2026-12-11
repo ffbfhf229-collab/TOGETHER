@@ -1,5 +1,8 @@
 # TOGETHER — zero-cost launch report
 
+> Commercial launch update: the final architecture in this earlier free-test report is superseded by `TOGETHER_PRODUCTION_LAUNCH_REPORT.md`. No public production deployment is claimed.
+
+
 Date: 11 December 2026, Europe/Berlin.
 
 **Status: NOT PUBLISHED. Render sign-in completed; setup is stopped at GitHub browser sign-in.**

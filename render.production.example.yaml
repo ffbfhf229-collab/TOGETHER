@@ -1,0 +1,123 @@
+# DRAFT ONLY — PAID RESOURCES. DO NOT APPLY WITHOUT OWNER COST APPROVAL.
+# Prepared 11 December 2026 for the commercial-production requirement.
+# Render Pro workspace: $25/month (configured separately).
+# Web service 1c-2g: $25/month per instance. Neon Launch/database/storage extra.
+# This file has NOT been applied. Existing render.yaml remains the free test setup.
+# See TOGETHER_PRODUCTION_LAUNCH_REPORT.md for estimates, taxes and open gates.
+services:
+  - type: web
+    name: together
+    runtime: node
+    # PAID: 1 CPU, 2 GB RAM. This is separate from the Pro workspace plan.
+    plan: 1c-2g
+    # Frankfurt: next to a Neon database in AWS eu-central-1 (Frankfurt), data stays in the EU.
+    region: frankfurt
+    buildCommand: npm ci --no-audit --no-fund && npm run build
+    startCommand: node --max-old-space-size=1024 scripts/render-start.mjs
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    # Changes to the desktop app, tests or documentation don't need a new web build.
+    buildFilter:
+      ignoredPaths:
+        - desktop/**
+        - tests/**
+        - "**/*.md"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+
+      # ── Database (Neon Launch; paid usage, not provisioned) ──────────────────────────
+      - key: DATABASE_MODE
+        value: external
+      # Neon → Connect → "Connection pooling" OFF → copy the postgresql://… string.
+      # The app's own connection (role together_app) is derived from it.
+      - key: DATABASE_ADMIN_URL
+        sync: false
+      - key: DB_APP_PASSWORD
+        generateValue: true
+      - key: DB_POOL_MAX
+        value: "8"
+
+      # ── Secrets ────────────────────────────────────────────────────────────
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DOCUMENT_ENCRYPTION_KEY
+        # Copy the EXISTING key securely if migrating encrypted documents.
+        # Generate a new key only for a new installation with no existing data.
+        sync: false
+
+      # ── Uploads: S3-compatible bucket (DEPLOY_RENDER.md → 3) ───────────────
+      # Proposed: private Neon Object Storage on the same Launch project.
+      # This is metered storage. Owner must approve costs before provisioning.
+      # Verify the actual bucket with the startup storage check.
+      # Render's disk is wiped on every deploy and restart; uploads must not live there.
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+      # ── E-mail: Brevo SMTP on port 2525 (DEPLOY_RENDER.md → 4) ─────────────
+      # Render's free plan blocks the usual SMTP ports 25, 465 and 587.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "2525"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+      # ── Stripe TEST mode (DEPLOY_RENDER.md → 6) ────────────────────────────
+      # Live keys (sk_live_…) are refused unless STRIPE_ALLOW_LIVE=1 is added deliberately.
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_PLUS
+        sync: false
+      - key: STRIPE_PRICE_MASTER
+        sync: false
+      - key: STRIPE_PRICE_CLUB
+        sync: false
+
+      # ── Legal notice / privacy policy ──────────────────────────────────────
+      - key: OPERATOR_NAME
+        sync: false
+      - key: OPERATOR_ADDRESS
+        sync: false
+      - key: OPERATOR_EMAIL
+        sync: false
+
+      # ── Hosting details ────────────────────────────────────────────────────
+      # Use the actual reserved HTTPS address at BUILD and runtime.
+      - key: APP_URL
+        sync: false
+      #
+      # Render is served through Cloudflare, which sets CF-Connecting-IP to the
+      # visitor's address and refuses requests that try to send their own.
+      # Rate limits use it; X-Forwarded-For (client, Cloudflare, Render proxy)
+      # is the fallback.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: TRUSTED_PROXY_HOPS
+        value: "3"
+      # Keep image conversion concurrency conservative until load-tested.
+      - key: LOW_MEMORY_MODE
+        value: "1"
+      # Scratch space only (outbox of mails to test addresses). Temporary on Render.
+      - key: DATA_DIR
+        value: /tmp/together
+      # Calls and voice rooms across networks need a STUN server (it learns the
+      # caller's public IP address). Clear it to keep calls on the same network only.
+      - key: NEXT_PUBLIC_STUN_URLS
+        value: stun:stun.l.google.com:19302

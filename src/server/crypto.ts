@@ -5,9 +5,14 @@ import { env } from "./env";
 
 const scrypt = promisify(crypto.scrypt) as (pw: crypto.BinaryLike, salt: crypto.BinaryLike, len: number, opts: crypto.ScryptOptions) => Promise<Buffer>;
 
-// scrypt, N=2^15 r=8 p=1 (OWASP minimum is 2^17 with r=8 p=1 for ~128 MiB; we use
-// 2^15 to stay fast on small servers while remaining memory-hard).
-const N = 32768, R = 8, P = 1, KEYLEN = 64;
+// OWASP's scrypt baseline: about 128 MiB per concurrent hash operation.
+// Existing hashes retain their own parameters and upgrade after a valid login.
+const N = 131072, R = 8, P = 1, KEYLEN = 64;
+
+export function passwordNeedsUpgrade(stored: string | null): boolean {
+  const [, n, r, p] = (stored ?? "").split("$");
+  return Number(n) < N || Number(r) < R || Number(p) < P;
+}
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16);
@@ -18,7 +23,7 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
   // Always do the work, even without a stored hash, so timing doesn't reveal
   // whether an account exists.
-  const parts = (stored ?? "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(86) + "==").split("$");
+  const parts = (stored ?? `scrypt$${N}$${R}$${P}$AAAAAAAAAAAAAAAAAAAAAA==$` + "A".repeat(86) + "==").split("$");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;
   const [, n, r, p, saltB64, keyB64] = parts;
   const expected = Buffer.from(keyB64, "base64");

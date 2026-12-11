@@ -23,7 +23,19 @@ export async function GET(req: NextRequest) {
     topics.push(`conv:${conv}`);
   }
   const channel = req.nextUrl.searchParams.get("voice");
-  if (channel && z.uuid().safeParse(channel).success) topics.push(`voice:${channel}`);
+  if (channel) {
+    if (!z.uuid().safeParse(channel).success) return new Response("Bad request", { status: 400 });
+    // NOTIFY topics bypass RLS: authorize the room before attaching a listener.
+    // Knowing a channel ID must never expose another community's live activity.
+    if (user.needsGuardian) return new Response("Forbidden", { status: 403 });
+    const [room] = await asUser(user.id, (tx) => tx`
+      select ch.id from public.community_channels ch
+      join public.communities c on c.id = ch.community_id
+      where ch.id = ${channel} and ch.kind = 'voice' and c.status = 'active'
+        and c.age_policy <> 'all_ages' and app.community_role(c.id) is not null`);
+    if (!room) return new Response("Forbidden", { status: 403 });
+    topics.push(`voice:${channel}`);
+  }
 
   const encoder = new TextEncoder();
   let cleanup = () => {};

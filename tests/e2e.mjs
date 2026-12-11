@@ -449,6 +449,25 @@ async function main() {
     const me = await c.get("/api/auth/me");
     assert(me.body.user === null, "still logged in");
   });
+  await step("legacy password hashes stay usable and upgrade only after a correct login", async () => {
+    const sql = postgres(adminDatabaseUrl(process.env, process.env.DB_NAME || "together"), { max: 1, onnotice: () => {} });
+    try {
+      const read = async () => (await sql`select password_hash from public.users where id = ${anna.id}`)[0].password_hash;
+      assert((await read()).startsWith("scrypt$131072$8$1$"), "new account uses a weaker hash");
+      const salt = crypto.randomBytes(16);
+      const hash = crypto.scryptSync(anna.password.normalize("NFKC"), salt, 64, { N: 32768, r: 8, p: 1, maxmem: 67108864 });
+      const legacy = `scrypt$32768$8$1$${salt.toString("base64")}$${hash.toString("base64")}`;
+      await sql`update public.users set password_hash = ${legacy} where id = ${anna.id}`;
+      const c = new Client("legacy");
+      expectStatus(await c.post("/api/auth/login", { email: anna.email, password: "wrong-password1" }), 401);
+      assert((await read()) === legacy, "failed login changed the stored hash");
+      expectStatus(await c.post("/api/auth/login", { email: anna.email, password: anna.password }), 200);
+      assert((await read()).startsWith("scrypt$131072$8$1$"), "legacy hash was not upgraded");
+      expectStatus(await c.post("/api/auth/logout"), 200);
+    } finally {
+      await sql.end();
+    }
+  });
   await step("CSRF: cross-site write is refused", async () => {
     const r = await anna.req("POST", "/api/posts", { type: "text", body: "x" }, { headers: { Origin: "https://evil.example" } });
     expectStatus(r, 403);
@@ -1071,6 +1090,29 @@ async function main() {
     const list = await tim.get("/api/communities");
     assert(!list.body.items.some((c) => c.slug === ids.community), "18+ community listed for minor");
   });
+  await step("voice realtime refuses outsiders, minors, non-voice channels and malformed IDs", async () => {
+    for (const [client, channel, status] of [
+      [cara, ids.channels.voice.id, 403],
+      [tim, ids.channels.voice.id, 403],
+      [ben, ids.channels.text.id, 403],
+      [ben, crypto.randomUUID(), 403],
+      [ben, "not-a-uuid", 400],
+    ]) {
+      const response = await fetch(`${BASE}/api/realtime?voice=${channel}`, {
+        headers: { Cookie: [...client.cookies].map(([k, v]) => `${k}=${v}`).join("; ") },
+        signal: AbortSignal.timeout(5000),
+      });
+      assert(response.status === status, `${client.label}: expected ${status}, got ${response.status}`);
+      await response.body?.cancel();
+    }
+  });
+  await step("voice realtime delivers room events to an authorized member", async () => {
+    const data = await waitForEvent(ben, `voice=${ids.channels.voice.id}`, "voice_join", async () => {
+      expectStatus(await anna.post(`/api/voice/${ids.channels.voice.id}`, { action: "join" }), 200);
+    });
+    assert(data?.userId === anna.id, "authorized member did not receive the room event");
+    expectStatus(await anna.post(`/api/voice/${ids.channels.voice.id}`, { action: "leave" }), 200);
+  });
   await step("voice room join / heartbeat / leave", async () => {
     const vid = ids.channels.voice.id;
     let r = await anna.post(`/api/voice/${vid}`, { action: "join" });
@@ -1660,6 +1702,18 @@ async function main() {
   });
 
   console.log("\nSubscriptions & limits");
+  await step("Stripe metadata cannot grant a plan for an unknown or missing Price", async () => {
+    for (const withPrice of [true, false]) {
+      const event = subscriptionEvent("customer.subscription.created", {
+        id: `sub_e2e_unknown_${run}_${withPrice}`, userId: anna.id, plan: "master",
+      });
+      if (withPrice) event.data.object.items.data[0].price.id = "price_unrelated_product";
+      else event.data.object.items.data = [];
+      expectStatus(await signWebhook(event), 200);
+      const me = await anna.get("/api/auth/me");
+      assert(me.body.user.plan === "free", "metadata granted an unconfigured plan");
+    }
+  });
   await step("Plus subscription → 5 posts per week", async () => {
     if (!webhooksOn) throw new Error("skipped: webhooks unavailable");
     const r = await signWebhook(subscriptionEvent("customer.subscription.created", { id: `sub_e2e_plus_${run}`, userId: anna.id, plan: "plus" }));

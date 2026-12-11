@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV !== "production";
-const https = !dev && (process.env.APP_URL ?? "").startsWith("https://");
+const https = !dev && (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "").startsWith("https://");
 
 /**
  * Content Security Policy. Everything (fonts, media, API, realtime stream) is
