@@ -23,7 +23,7 @@ for (const [label, args] of [
   ['release-guards', ['--test', 'tests/release-guards.test.cjs']],
   ['storage', ['tests/storage-s3.test.mjs']],
   ['api', ['tests/e2e.mjs']],
-  ['browser', ['node_modules/@playwright/test/cli.js', 'test', '--project=desktop', '--project=mobile']],
+  ['browser', ['node_modules/@playwright/test/cli.js', 'test', '--project=desktop', '--project=mobile', '--project=ios-webkit']],
   ['build', ['node_modules/next/dist/bin/next', 'build']],
 ]) {
   const file = path.join(dir, 'logs', label + '.log');

@@ -252,6 +252,7 @@ async function offerDownload(version) {
 
 /** Without an update feed: tell the member once per version when a newer build is published. */
 async function quietVersionCheck() {
+  if (process.platform === "linux") return;
   if (updater || !app.isPackaged) return;
   try {
     const latest = await publishedVersion();
@@ -272,6 +273,7 @@ async function quietVersionCheck() {
 }
 
 async function checkForUpdatesNow() {
+  if (process.platform === "linux") { openOutside("https://github.com/ffbfhf229-collab/TOGETHER/releases"); return; }
   if (!updater) {
     try {
       const latest = await publishedVersion();

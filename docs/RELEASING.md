@@ -83,8 +83,12 @@ localhost manifests are hidden.
 
 ## Tests and secrets
 
+Install the WebKit test browser once with `npx playwright install webkit`.
+WebKit tests emulate an iPhone viewport; physical Safari Home Screen installation
+still requires device acceptance.
+
 npm run release:check creates a fresh isolated database and fresh test secrets.
-It checks types, lint, release URL guards, storage, API flows, desktop/mobile
+It checks types, lint, release URL guards, storage, API flows, desktop/mobile/WebKit
 browser journeys and a web production build. It never uses production members.
 Screenshots can be regenerated with node scripts/capture-release-screenshots.mjs;
 they show only an isolated demo account.

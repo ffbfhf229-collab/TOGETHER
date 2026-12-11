@@ -20,4 +20,5 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
+      - run: npx playwright install webkit
       - run: npm run release:check
