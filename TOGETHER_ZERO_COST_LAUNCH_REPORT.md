@@ -75,9 +75,14 @@ desktop/mobile/iPhone WebKit, and production compilation. This validates the
 source against isolated test infrastructure, not an external deployment.
 
 Windows and Linux QA packages built and passed package installation/startup
-checks on hosted runners. Android built, linted and verified its APK signature;
-its first emulator run installed and opened the app but failed the web-content
-assertion. Additional accessibility diagnostics/waiting are being prepared.
+checks on hosted runners, including all three desktop startup/security tests
+and startup from the installation packages. Android now also passed build/lint,
+APK signature verification, installation, startup against the QA fixture,
+web-content assertion and uninstall on an API 35 emulator in
+[run 48830685921](https://github.com/ffbfhf229-collab/TOGETHER/actions/runs/48830685921).
+Its metadata records `qa: true`, `startupTested: true`, `packageInspected: true`
+and `signatureVerified: true`. The APK is 39,858 bytes, SHA-256
+`950ec9fe038c03b7c6f8c6efd3a97627933f07d8520f8f077ae584909248f74e`.
 macOS Intel/ARM jobs remain queued without an allocated runner. None of these
 QA builds is a production installer connected to a public backend.
 
