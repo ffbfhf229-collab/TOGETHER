@@ -1,0 +1,40 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# environment — never commit real credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/.dev.vars*
+/.wrangler/
+/.vercel/
+/.netlify/
+/.claude/
+
+# local data (database, uploads, logs) when DATA_DIR points inside the app
+/data/
+/.data/
+
+# misc
+.DS_Store
+*.log
+
+# test output
+/test-results/
+/playwright-report/
+
+# desktop app build output (installers are large; publish them from a release, not Git)
+/desktop/node_modules/
+/desktop/dist/
+/desktop/app-config.json
+/desktop/build.log
+/public/downloads/
