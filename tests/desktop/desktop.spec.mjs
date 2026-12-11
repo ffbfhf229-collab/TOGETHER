@@ -222,10 +222,15 @@ test("installed build: hardened, and opens the configured server", async () => {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${server.address().port}`;
-  const child = spawn(PACKAGED, [], { env: appEnv(url, profile()), stdio: "ignore", windowsHide: false });
+  const child = spawn(PACKAGED, [], { env: appEnv(url, profile()), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  let diagnostics = "";
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { diagnostics = (diagnostics + chunk).slice(-6000); });
   try {
     await expect
-      .poll(() => seen.find((r) => r.path === "/home")?.ua ?? "", { timeout: 60_000, message: "the installed app should open /home on the configured server" })
+      .poll(() => {
+        if (child.exitCode !== null) throw new Error(`Packaged client exited (${child.exitCode}): ${diagnostics}`);
+        return seen.find((r) => r.path === "/home")?.ua ?? "";
+      }, { timeout: 60_000, message: "the installed app should open /home on the configured server" })
       .toContain(`TOGETHER-Desktop/${VERSION}`);
     expect(child.exitCode).toBeNull(); // still running
   } finally {

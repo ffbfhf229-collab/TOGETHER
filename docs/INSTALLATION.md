@@ -38,7 +38,10 @@ Keep the Chromium sandbox enabled; do not use `--no-sandbox` as an installation 
 
 Debian/Ubuntu: `sudo apt install ./TOGETHER-Linux.deb`; remove using
 `sudo apt remove together-desktop`. The package includes launcher/icon metadata.
-Distribution dependencies and desktop policies vary; the workflow tests Ubuntu.
+Distribution dependencies and desktop policies vary; the desktop workflow tests
+Ubuntu 22.04. Newer distributions can restrict unprivileged user namespaces and
+block the AppImage sandbox. Prefer the installed Debian package on those systems;
+do not disable the sandbox or system security globally.
 
 ## Android
 

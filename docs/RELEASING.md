@@ -6,7 +6,7 @@ Version: 1.0.0. Repository root is the original 04_APP directory.
 ## Zero-cost policy
 
 Keep this repository PUBLIC. Workflows fail closed on private repositories and
-use only standard windows-2022, macos-15-intel, macos-15 and ubuntu-24.04 runners.
+use only standard windows-2022, macos-26-intel, macos-26, ubuntu-22.04 and ubuntu-24.04 runners.
 No paid features, domains, hosted services, certificates or memberships are
 activated. Artifact retention is one day; no build caches are uploaded. Free
 client distribution does not provide free production backend infrastructure.
@@ -15,7 +15,8 @@ client distribution does not provide free production backend infrastructure.
 
 Install Node 24, JDK 17 and Android SDK 36/build-tools 35.0.0 for Android. Gradle
 8.13 is pinned with its distribution SHA-256. Install dependencies with `npm ci`
-and `npm ci --prefix desktop`. Use the platform's own OS to package Electron.
+and `npm ci --prefix desktop`. Then run
+`node desktop/node_modules/electron/install.js` to install the test runtime. Use the platform's own OS to package Electron.
 
 ```powershell
 $env:TOGETHER_APP_URL='http://127.0.0.1:3198'
