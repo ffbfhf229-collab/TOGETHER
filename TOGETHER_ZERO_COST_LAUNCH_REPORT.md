@@ -2,7 +2,7 @@
 
 Date: 11 December 2026, Europe/Berlin.
 
-**Status: NOT PUBLISHED. Hosting setup is stopped at the account-owner sign-in step.**
+**Status: NOT PUBLISHED. Render sign-in completed; setup is stopped at GitHub browser sign-in.**
 
 No public URL, hosted database, storage bucket, production email delivery or real
 Stripe test checkout was created or verified in this session. No paid service,
@@ -21,7 +21,7 @@ confirmed. Local tests are not evidence of public deployment.
 | Database | Existing local PostgreSQL 18; proposed Neon Free PostgreSQL, not provisioned |
 | File storage | Proposed private Neon Free Object Storage bucket; not provisioned |
 | HTTPS | Not configured or verified on a TOGETHER public address |
-| GitHub | Connector authenticated; 8 visible repositories are private, none named TOGETHER. Existing repositories were not altered. Local Git repository initialized previously; local snapshot prepared. No remote configured or push performed |
+| GitHub | Connector authenticated; browser sign-in still required for the new private repository and Render connection; 8 visible repositories are private, none named TOGETHER. Existing repositories were not altered. Local Git repository initialized previously; local snapshot prepared. No remote configured or push performed |
 | Stripe | Local real credentials absent; no live mode enabled and no real payment made |
 | Email | SMTP/Gmail credentials absent; tests use local outbox only |
 | Google Search Console | No property verified or sitemap submitted |
@@ -70,7 +70,7 @@ an exhaustive security certification of every source line.
 The preferred next attempt is the existing Render Node deployment with Neon
 PostgreSQL and private object storage. It preserves current SQL, native image
 processing, SSE and application behavior with the fewest unverified adapters.
-Provisioning and account billing checks are still required.
+Provisioning is still required. Render billing was checked in the follow-up: Hobby plan, no card on file, no pending charges.
 
 | Candidate | Evaluation |
 | --- | --- |
@@ -86,9 +86,10 @@ Provisioning and account billing checks are still required.
 | Cloudflare R2 | Excluded from the €0 requirement: subscription checkout and usage billing apply. Not enabled. [R2 setup/billing](https://developers.cloudflare.com/r2/get-started/) |
 | Brevo Free | Candidate SMTP provider: 300 emails/day, no card/time limit; port 2525 is supported. Requires an owner account, sender approval and a working sender identity; none configured. [Free plan](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans), [SMTP ports](https://help.brevo.com/hc/en-us/articles/10905415650322-Which-SMTP-port-should-I-use-Port-587-465-or-2525) |
 
-Render bandwidth/build allowances depend on the actual workspace plan and must
-be recorded from its dashboard after login. No account-specific quota, card
-status, capacity or spend control has been assumed. No uptime-pinging service
+Follow-up dashboard verification: Render Hobby, no card on file, no pending
+charges or past invoices; included limits are 750 free instance-hours, 5 GB
+bandwidth and 500 pipeline minutes per month across the workspace. All showed
+zero usage. No paid plan or payment method was added. No uptime-pinging service
 was added. Free-tier suspension and missed housekeeping during sleep prevent
 any guarantee of continuous production availability at €0.
 
@@ -234,15 +235,18 @@ robots response may impede crawling even after publication.
 
 ## Exact account-owner handoff
 
-The open Render browser tab is at **https://dashboard.render.com/login-next**,
-showing the sign-in form. Hosting setup stopped there, following the owner's
-instruction to stop when account-owner authentication is required.
+Render registration/sign-in was completed by the owner. The signed-in billing
+page confirmed Hobby, no card on file, no pending charges and no past invoices.
+The New Web Service form requires a connected Git provider; GitHub is not yet
+connected to Render. No service or public URL was created.
 
-**Next step: sign in to Render in that tab, keep Free plans selected, and do
-not add a card, buy an upgrade or start a paid trial.** Tell this chat when
-signed in; no password or token belongs in chat.
+The next owner step is **sign in to GitHub in the open GitHub tab**. It is at
+GitHub's login page, returning to the new-repository form. The existing GitHub
+connector session does not sign this browser or Render into GitHub. No password,
+token or recovery code belongs in chat. Repository creation/authorization has
+not been submitted. Tell this chat when signed in.
 
-After login, verify no payment method/automatic spending can be used, then:
+After GitHub sign-in, continue with the following steps:
 
 1. Create a dedicated **private** GitHub TOGETHER repository or identify an
    intended existing private one. The connector can read existing repositories
