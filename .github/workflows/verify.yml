@@ -12,13 +12,15 @@ jobs:
   verify:
     # Never consume a private repository's billable allowance or a larger runner.
     if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER'
-    runs-on: windows-2022
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      PW_CHANNEL: chromium
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - run: npm ci
-      - run: npx playwright install webkit
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run release:check

@@ -25,5 +25,11 @@
     "tar": "8.1.7",
     "glob": "15.0.3",
     "minimatch": "11.0.12"
-  }
+  },
+  "homepage": "https://github.com/ffbfhf229-collab/TOGETHER",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ffbfhf229-collab/TOGETHER.git"
+  },
+  "desktopName": "together.desktop"
 }

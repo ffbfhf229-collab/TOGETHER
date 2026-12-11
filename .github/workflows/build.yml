@@ -17,15 +17,17 @@ concurrency:
 jobs:
   source:
     if: github.event.repository.private == false && github.repository == 'ffbfhf229-collab/TOGETHER'
-    runs-on: windows-2022
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      PW_CHANNEL: chromium
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - run: npm ci
-      - run: npx playwright install webkit
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run release:check
       - name: Validate release version and shared backend
         if: inputs.mode != 'qa'
@@ -103,6 +105,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install official Android command-line tools
+        run: bash scripts/setup-android-sdk.sh
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools' 'emulator' 'system-images;android-35;default;x86_64'
       - name: Validate production backend before Android release build

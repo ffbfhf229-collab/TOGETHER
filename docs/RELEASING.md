@@ -97,3 +97,9 @@ The original local master history remains available locally. Public main retains
 its three commit trees/messages/dates, replacing private author addresses with
 the owner's GitHub noreply identity. Only main is uploaded; never push the old
 master branch or local backup bundle to the public remote.
+
+The source checks run as the unprivileged Ubuntu runner user. PostgreSQL correctly
+refuses the elevated administrator token used by GitHub Windows runners; desktop
+Windows installation checks still run on Windows. Android SDK command-line tools
+are downloaded from Google with a pinned checksum instead of relying on runner
+image preinstallation.

@@ -88,7 +88,7 @@ const config = {
   dmg: { artifactName: "TOGETHER-macOS-${arch}.${ext}" },
   linux: {
     target: [{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] }],
-    icon: "build/icon.png", category: "Network", executableName: "together",
+    icon: "build/icon.png", category: "Network", executableName: "together", syncDesktopName: true,
     maintainer: "TOGETHER maintainers", artifactName: "TOGETHER-Linux.${ext}",
     desktop: { entry: { Name: "TOGETHER", Comment: pkg.description, Categories: "Network;Chat;" } },
   },
