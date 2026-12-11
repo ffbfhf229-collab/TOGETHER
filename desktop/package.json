@@ -2,7 +2,7 @@
   "name": "together-desktop",
   "productName": "TOGETHER",
   "version": "1.0.0",
-  "description": "TOGETHER for Windows and macOS: the TOGETHER web app in its own window.",
+  "description": "TOGETHER for Windows, macOS and Linux, connected to the shared TOGETHER platform.",
   "private": true,
   "main": "main.cjs",
   "author": "TOGETHER",
@@ -11,7 +11,8 @@
     "start": "electron .",
     "build:win": "node scripts/build.cjs win",
     "build:mac": "node scripts/build.cjs mac",
-    "build:dir": "node scripts/build.cjs dir"
+    "build:dir": "node scripts/build.cjs dir",
+    "build:linux": "node scripts/build.cjs linux"
   },
   "devDependencies": {
     "electron": "^45.7.0",
@@ -19,5 +20,10 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "tar": "8.1.7",
+    "glob": "15.0.3",
+    "minimatch": "11.0.12"
   }
 }

@@ -26,7 +26,7 @@ export type DesktopBuild = {
 };
 export type DesktopReleases = { windows: DesktopBuild | null; macArm64: DesktopBuild | null; macX64: DesktopBuild | null };
 
-type ManifestEntry = { file?: unknown; size?: unknown; sha256?: unknown; version?: unknown; builtAt?: unknown; signed?: unknown };
+type ManifestEntry = { appUrl?: unknown; verified?: unknown; file?: unknown; size?: unknown; sha256?: unknown; version?: unknown; builtAt?: unknown; signed?: unknown };
 
 const FOLDER = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "downloads", "desktop");
 const KEYS = { windows: "DESKTOP_WINDOWS_URL", macArm64: "DESKTOP_MAC_ARM64_URL", macX64: "DESKTOP_MAC_X64_URL" } as const;
@@ -69,7 +69,9 @@ function entry(key: keyof DesktopReleases, manifest: Record<string, ManifestEntr
     const same = file !== null && hostedFile === file;
     return same ? { url: hosted, file: hostedFile, ...meta } : { url: hosted, file: hostedFile, size: null, version: null, sha256: null, signed: false, builtAt: null };
   }
-  if (!file) return null;
+  // Legacy local/QA installers are never public download candidates.
+  const releaseOrigin = manifest.release?.appUrl;
+  if (!file || typeof releaseOrigin !== "string" || !hostedUrl(releaseOrigin) || manifest.release?.verified !== true) return null;
   try {
     const stat = fs.statSync(path.join(FOLDER, file));
     if (!stat.isFile() || stat.size === 0) return null;

@@ -31,7 +31,12 @@ const ELECTRON = path.join(
   "dist",
   process.platform === "win32" ? "electron.exe" : process.platform === "darwin" ? "Electron.app/Contents/MacOS/Electron" : "electron",
 );
-const PACKAGED = path.join(DESKTOP, "dist", "win-unpacked", "TOGETHER.exe");
+const PACKAGED = process.env.TOGETHER_PACKAGED_EXE || (process.platform === "win32"
+  ? path.join(DESKTOP, "dist", "win-unpacked", "TOGETHER.exe")
+  : process.platform === "darwin"
+    ? path.join(DESKTOP, "dist", process.arch === "arm64" ? "mac-arm64" : "mac", "TOGETHER.app", "Contents", "MacOS", "TOGETHER")
+    : path.join(DESKTOP, "dist", "linux-unpacked", "together"));
+const RESOURCES = process.platform === "darwin" ? path.resolve(path.dirname(PACKAGED), "../Resources") : path.join(path.dirname(PACKAGED), "resources");
 const VERSION = JSON.parse(fs.readFileSync(path.join(DESKTOP, "package.json"), "utf8")).version;
 
 test.describe.configure({ mode: "serial" });
@@ -188,7 +193,7 @@ test("shows a retry page when the server can't be reached, and recovers", async 
 });
 
 test("installed build: hardened, and opens the configured server", async () => {
-  test.skip(process.platform !== "win32" || !fs.existsSync(PACKAGED), "No packaged Windows build: run `npm run desktop:build:win` first.");
+  test.skip(!fs.existsSync(PACKAGED), "No packaged Windows build: run `npm run desktop:build:win` first.");
 
   // Security fuses written into TOGETHER.exe by electron-builder (desktop/scripts/build.cjs).
   const { getCurrentFuseWire, FuseV1Options } = createRequire(path.join(DESKTOP, "package.json"))("@electron/fuses");
@@ -200,11 +205,11 @@ test("installed build: hardened, and opens the configured server", async () => {
   expect(wire[FuseV1Options.EnableNodeOptionsEnvironmentVariable]).toBe(DISABLE);
   expect(wire[FuseV1Options.EnableNodeCliInspectArguments]).toBe(DISABLE);
   expect(wire[FuseV1Options.OnlyLoadAppFromAsar]).toBe(ENABLE);
-  expect(wire[FuseV1Options.EnableEmbeddedAsarIntegrityValidation]).toBe(ENABLE);
+  if (process.platform !== "linux") expect(wire[FuseV1Options.EnableEmbeddedAsarIntegrityValidation]).toBe(ENABLE);
 
   // The configuration baked into the package: an https update feed or none at all (never a stray path).
   const asar = createRequire(path.join(DESKTOP, "package.json"))("@electron/asar");
-  const baked = JSON.parse(asar.extractFile(path.join(path.dirname(PACKAGED), "resources", "app.asar"), "app-config.json").toString("utf8"));
+  const baked = JSON.parse(asar.extractFile(path.join(RESOURCES, "app.asar"), "app-config.json").toString("utf8"));
   expect(baked.updateUrl === null || /^https:\/\//.test(baked.updateUrl)).toBe(true);
   expect(typeof baked.appUrl).toBe("string");
 
@@ -225,7 +230,8 @@ test("installed build: hardened, and opens the configured server", async () => {
     expect(child.exitCode).toBeNull(); // still running
   } finally {
     try {
-      execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+      if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+      else child.kill();
     } catch {
       child.kill();
     }

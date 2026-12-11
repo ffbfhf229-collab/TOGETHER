@@ -61,7 +61,7 @@ function detectBrowser(): Browser {
 export const isDesktopApp = () => !!window.togetherDesktop?.isDesktop || /TOGETHER-Desktop\//.test(navigator.userAgent);
 
 const isStandalone = () =>
-  isDesktopApp() || matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  /TOGETHER-Android\//.test(navigator.userAgent) || isDesktopApp() || matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /**
  * Browsers only install web apps over https (localhost counts as secure). Over

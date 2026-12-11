@@ -38,3 +38,12 @@ next-env.d.ts
 /desktop/app-config.json
 /desktop/build.log
 /public/downloads/
+
+# Android SDK, signing material and build output
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+*.jks
+*.keystore
+/release-out/
+/tools/

@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+def origin = System.getenv('TOGETHER_APP_URL') ?: ''
+def qa = System.getenv('TOGETHER_QA') == '1'
+def uri = origin ? new URI(origin) : null
+if (uri == null || uri.userInfo || uri.query || uri.fragment || !(uri.path in ['', '/']) ||
+    (!qa && (uri.scheme != 'https' || !uri.host || uri.host in ['localhost','127.0.0.1'] || !uri.host.contains('.')))) {
+    throw new GradleException('TOGETHER_APP_URL must be the shared HTTPS production origin; explicit TOGETHER_QA=1 is for local tests only.')
+}
+android {
+    namespace 'app.together.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.together.mobile'
+        minSdk 30
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'APP_URL', '"' + uri.toString().replaceAll('/$', '') + '"'
+        buildConfigField 'boolean', 'QA', qa.toString()
+        manifestPlaceholders = [cleartext: qa ? 'true' : 'false']
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            if (System.getenv('ANDROID_KEYSTORE_PATH')) {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'together'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.qa'; versionNameSuffix '-qa' }
+        release { signingConfig signingConfigs.release; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true }
+}
