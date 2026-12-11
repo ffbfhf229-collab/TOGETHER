@@ -21,6 +21,7 @@ for (const [label, args] of [
   ['typecheck', ['node_modules/typescript/bin/tsc', '--noEmit']],
   ['lint', ['node_modules/eslint/bin/eslint.js', '.']],
   ['release-guards', ['--test', 'tests/release-guards.test.cjs']],
+  ['hosted-config', ['--test', 'tests/hosted-config.test.mjs']],
   ['storage', ['tests/storage-s3.test.mjs']],
   ['api', ['tests/e2e.mjs']],
   ['browser', ['node_modules/@playwright/test/cli.js', 'test', '--project=desktop', '--project=mobile', '--project=ios-webkit']],

@@ -71,6 +71,8 @@ services:
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
 
       # ── E-mail: Brevo SMTP on port 2525 (DEPLOY_RENDER.md → 4) ─────────────
       # Render's free plan blocks the usual SMTP ports 25, 465 and 587.
@@ -84,19 +86,9 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
-
-      # ── Stripe TEST mode (DEPLOY_RENDER.md → 6) ────────────────────────────
-      # Live keys (sk_live_…) are refused unless STRIPE_ALLOW_LIVE=1 is added deliberately.
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
-      - key: STRIPE_PRICE_PLUS
-        sync: false
-      - key: STRIPE_PRICE_MASTER
-        sync: false
-      - key: STRIPE_PRICE_CLUB
-        sync: false
+      - key: SMTP_REQUIRE_TLS
+        value: "true"
+      # Payments stay unconfigured for the strictly zero-cost deployment.
 
       # ── Legal notice / privacy policy ──────────────────────────────────────
       - key: OPERATOR_NAME

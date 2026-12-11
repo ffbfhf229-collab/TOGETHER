@@ -22,6 +22,7 @@ import { pathToFileURL } from "node:url";
 import { APP_DIR, APP_ROLE, appDatabaseUrl } from "./lib/env.mjs";
 import { migrate, checkAppConnection } from "./lib/database.mjs";
 import { S3Storage, s3ConfigFromEnv } from "../src/server/s3.mjs";
+import releaseUrl from "./lib/release-url.cjs";
 
 const env = process.env;
 const started = Date.now();
@@ -48,12 +49,10 @@ const warnings = [];
 
 let appUrl = null;
 try {
-  appUrl = new URL(env.APP_URL || "");
+  appUrl = new URL(releaseUrl.validateAppUrl(env.APP_URL));
+  env.APP_URL = appUrl.origin;
 } catch {
-  problems.push("APP_URL is not set or not a valid address (e.g. https://together-xyz.onrender.com).");
-}
-if (appUrl && appUrl.protocol !== "https:" && env.ALLOW_INSECURE_APP_URL !== "1") {
-  problems.push("APP_URL must start with https:// (sign-in cookies are only marked Secure on https).");
+  problems.push("APP_URL must be an actual public HTTPS origin, without credentials, path, query or fragment. Local and placeholder addresses are refused.");
 }
 
 if (env.DATABASE_MODE !== "external") problems.push("DATABASE_MODE must be external (the bundled database only runs on a local install).");
@@ -61,6 +60,8 @@ let adminHost = "";
 try {
   const u = new URL(env.DATABASE_ADMIN_URL || "");
   adminHost = u.hostname;
+  if (["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) || /\.(localhost|local|test|invalid)$/.test(u.hostname)) problems.push("DATABASE_ADMIN_URL must point to a public persistent PostgreSQL service, not a local database.");
+  if (env.DATABASE_SSL_VERIFY === "false" || !["require", "verify-full"].includes(u.searchParams.get("sslmode"))) problems.push("DATABASE_ADMIN_URL requires verified TLS: use sslmode=require or verify-full and do not disable DATABASE_SSL_VERIFY.");
   if (!/^postgres(ql)?:$/.test(u.protocol)) problems.push("DATABASE_ADMIN_URL must start with postgresql://");
   if (/-pooler\./i.test(u.hostname)) {
     problems.push("DATABASE_ADMIN_URL points to a connection pooler (\"-pooler\" in the host). Live updates need a direct connection: in Neon, switch \"Connection pooling\" off and copy the string again.");
@@ -71,9 +72,11 @@ try {
 if (!env.DB_APP_PASSWORD || env.DB_APP_PASSWORD.length < 16) problems.push("DB_APP_PASSWORD must be set (16+ characters; Render generates one).");
 if (env.DATABASE_URL) {
   try {
-    if (decodeURIComponent(new URL(env.DATABASE_URL).username) !== APP_ROLE) {
+    const appDb = new URL(env.DATABASE_URL);
+    if (decodeURIComponent(appDb.username) !== APP_ROLE) {
       problems.push(`DATABASE_URL must connect as ${APP_ROLE} (Row Level Security does not apply to the database owner). Remove DATABASE_URL: it is derived from DATABASE_ADMIN_URL.`);
     }
+    if (appDb.hostname !== adminHost || !["require", "verify-full"].includes(appDb.searchParams.get("sslmode"))) problems.push("DATABASE_URL must use the same public host and verified TLS as DATABASE_ADMIN_URL; preferably leave it unset so it is derived safely.");
   } catch {
     problems.push("DATABASE_URL is not a valid connection string. Remove it: it is derived from DATABASE_ADMIN_URL.");
   }
@@ -82,7 +85,7 @@ if (env.DATABASE_URL) {
 if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) problems.push("SESSION_SECRET must be set (32+ characters; Render generates one).");
 const docKey = (env.DOCUMENT_ENCRYPTION_KEY || "").trim();
 const docKeyOk = /^[0-9a-f]{64}$/i.test(docKey) || (/^[A-Za-z0-9+/_-]{43}=?$/.test(docKey) && Buffer.from(docKey, "base64").length === 32);
-if (!docKeyOk) problems.push("DOCUMENT_ENCRYPTION_KEY must be 64 hex characters or 32 bytes in base64 (Render generates one). Never change it once documents are stored.");
+if (!docKeyOk) problems.push("DOCUMENT_ENCRYPTION_KEY must be 64 hex characters or 32 bytes in base64. Copy the existing key securely when migrating documents; never replace it for existing data.");
 
 // Uploads: the server's disk is temporary on Render (wiped on every deploy and restart).
 if ((env.STORAGE_DRIVER || "local") === "s3") {
@@ -93,10 +96,10 @@ if ((env.STORAGE_DRIVER || "local") === "s3") {
     ["S3_SECRET_ACCESS_KEY", env.S3_SECRET_ACCESS_KEY || env.AWS_SECRET_ACCESS_KEY],
   ].filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) problems.push(`STORAGE_DRIVER=s3 needs ${missing.join(", ")}.`);
+  try { releaseUrl.validateAppUrl(env.S3_ENDPOINT || env.AWS_ENDPOINT_URL_S3); }
+  catch { problems.push("S3_ENDPOINT must be a public HTTPS origin; local upload storage is not allowed on the public host."); }
 } else if (env.STORAGE_DRIVER && env.STORAGE_DRIVER !== "local") {
   problems.push("STORAGE_DRIVER must be s3 or local.");
-} else if (env.ALLOW_EPHEMERAL_UPLOADS === "1") {
-  warnings.push("Uploads are stored on this server's temporary disk (ALLOW_EPHEMERAL_UPLOADS=1): every photo, voice message and document is LOST on the next deploy or restart.");
 } else {
   problems.push("Uploads need persistent storage: set STORAGE_DRIVER=s3 and the S3_* values (DEPLOY_RENDER.md → Storage). The server's own disk is wiped on every deploy and restart.");
 }
@@ -104,9 +107,14 @@ if ((env.STORAGE_DRIVER || "local") === "s3") {
 // E-mail
 const mailMode = env.MAIL_TRANSPORT === "outbox" ? "outbox" : env.SMTP_HOST ? "smtp" : env.GMAIL_USER && env.GMAIL_APP_PASSWORD ? "gmail" : "outbox";
 if (mailMode === "outbox") {
-  warnings.push("E-mail is not configured: sign-up codes, password resets and parental-consent e-mails are NOT sent to anyone. Set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/MAIL_FROM.");
+  problems.push("E-mail delivery is required for public registration: set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/MAIL_FROM. The local outbox is not a public mail service.");
 } else if (onRender && (mailMode === "gmail" || ["25", "465", "587"].includes(String(env.SMTP_PORT || "587")))) {
-  warnings.push(`E-mail uses port ${mailMode === "gmail" ? 465 : env.SMTP_PORT || 587}, which Render's free plan blocks. Use a provider that accepts port 2525 (e.g. Brevo: SMTP_PORT=2525).`);
+  problems.push(`E-mail uses a port Render Free blocks. Use a provider that accepts port 2525 (e.g. Brevo: SMTP_PORT=2525).`);
+}
+if (mailMode === "smtp") {
+  if (!env.SMTP_USER || !env.SMTP_PASS || !env.MAIL_FROM || /@(localhost|[^> ]+\.(test|invalid|example))\b/.test(env.MAIL_FROM)) problems.push("SMTP_USER, SMTP_PASS and an approved public MAIL_FROM sender are required.");
+  if (["localhost", "127.0.0.1", "::1"].includes(env.SMTP_HOST) || !env.SMTP_HOST.includes(".")) problems.push("SMTP_HOST must be a public mail provider.");
+  if (env.SMTP_REQUIRE_TLS === "false") problems.push("SMTP_REQUIRE_TLS must not be disabled on the public host.");
 }
 
 // Payments
@@ -128,6 +136,8 @@ if (!env.OPERATOR_NAME || !env.OPERATOR_ADDRESS || !env.OPERATOR_EMAIL) {
 for (const w of warnings) warn(w);
 if (problems.length) stop("The configuration has problems; the app was not started:", problems.map((p) => "• " + p));
 ok(`Configuration checked · ${env.APP_URL} · Stripe ${!stripeKey ? "off" : /_live_/.test(stripeKey) ? "LIVE" : "test mode"} · e-mail ${mailMode} · uploads ${env.STORAGE_DRIVER || "local"}`);
+// Safe offline preflight: validate environment fields without contacting providers.
+if (process.argv.includes("--config-check")) process.exit(0);
 
 // ── 2 · Migrations ──────────────────────────────────────────────────────────
 const TRANSIENT = /ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|CONNECT_TIMEOUT|CONNECTION_CLOSED|57P03|53300|terminating connection/i;
@@ -179,6 +189,23 @@ if (env.STORAGE_DRIVER === "s3") {
       "and that the bucket exists and the key may read, write and delete objects in it.",
     ]);
   }
+}
+
+// Verify the same SMTP credentials and TLS policy used by the app. No mail is sent.
+try {
+  const { default: nodemailer } = await import("nodemailer");
+  const gmail = mailMode === "gmail";
+  const port = gmail ? 465 : Number(env.SMTP_PORT || 587);
+  const transport = nodemailer.createTransport({
+    host: gmail ? "smtp.gmail.com" : env.SMTP_HOST, port, secure: port === 465,
+    requireTLS: port !== 465,
+    auth: { user: gmail ? env.GMAIL_USER : env.SMTP_USER, pass: gmail ? env.GMAIL_APP_PASSWORD.replace(/\s+/g, "") : env.SMTP_PASS },
+    connectionTimeout: 15_000, greetingTimeout: 10_000, socketTimeout: 20_000,
+  });
+  try { await transport.verify(); } finally { transport.close(); }
+  ok("E-mail provider connection and login verified (no e-mail sent; sender approval and actual delivery still need testing)");
+} catch (e) {
+  stop(`E-mail provider check failed (code ${e?.code || "unknown"}).`, ["Check the SMTP credentials, sender approval and network port. No password or verification code was logged."]);
 }
 
 if (process.argv.includes("--check")) {

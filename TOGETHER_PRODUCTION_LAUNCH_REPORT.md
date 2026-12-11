@@ -1,9 +1,13 @@
-# TOGETHER — commercial production launch assessment
+# Archived commercial production launch assessment
+
+> **Superseded by the owner's latest strict €0 instruction.** This historical
+> paid proposal is not the active deployment plan and is not authorized for
+> activation. Current status: [zero-cost launch report](TOGETHER_ZERO_COST_LAUNCH_REPORT.md)
+> and [free deployment guide](DEPLOY_RENDER.md). No paid service was activated.
 
 11 December 2026 · Europe/Berlin
 
-**Launch status: NOT READY / NOT PUBLISHED.** This report supersedes the earlier
-free-test architecture as the proposed final deployment. Existing application
+**Launch status: NOT READY / NOT PUBLISHED.** This archived proposal has been superseded by the current free deployment plan. Existing application
 source and design were retained. No paid plan, trial, domain, payment method,
 hosted resource or real charge was activated by this work. Actual spending: €0.
 

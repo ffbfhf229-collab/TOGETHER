@@ -26,6 +26,9 @@ cleanup() {
     echo 'Android emulator diagnostic output:'
     tail -n 70 /tmp/together-emulator.log || true
     adb logcat -d -b crash 2>/dev/null | tail -n 40 || true
+    adb exec-out screencap -p > release-out/android/startup.png 2>/dev/null || true
+    cat release-out/android/startup.xml 2>/dev/null || true
+    cat /tmp/together-android-fixture.log 2>/dev/null || true
   fi
   adb emu kill >/dev/null 2>&1 || true
   if [ -n "${fixture_pid:-}" ]; then kill "$fixture_pid" 2>/dev/null || true; fi
@@ -44,8 +47,14 @@ adb shell am start -W -n "$package/app.together.mobile.MainActivity"
 sleep 10
 adb shell pidof "$package"
 if adb logcat -d -b crash | grep -q "Process: $package"; then echo 'Android client crashed'; exit 1; fi
-adb shell uiautomator dump /sdcard/together-ui.xml
-adb pull /sdcard/together-ui.xml release-out/android/startup.xml
+# The first accessibility dump enables WebView accessibility. Wait for its
+# asynchronous content tree, then require the actual backend text in QA.
+for attempt in $(seq 1 15); do
+  adb shell uiautomator dump /sdcard/together-ui.xml
+  adb pull /sdcard/together-ui.xml release-out/android/startup.xml
+  if [ "$TOGETHER_QA" != 1 ] || grep -q 'TOGETHER QA backend reached' release-out/android/startup.xml; then break; fi
+  sleep 2
+done
 if [ "$TOGETHER_QA" = 1 ]; then grep -q 'TOGETHER QA backend reached' release-out/android/startup.xml; fi
 adb exec-out screencap -p > release-out/android/startup.png
 adb shell am force-stop "$package"

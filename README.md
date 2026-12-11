@@ -6,6 +6,9 @@ discovery, messaging, voice/video calls and activity planning into one shared pl
 **Release status:** v1.0.0 is being prepared. No production installer has been
 published yet. A shared, publicly reachable backend is still required. Local QA
 packages are not public releases and cannot connect other people to this computer.
+Backend setup now targets Render Free, Neon Free database/private storage and
+Brevo Free email, with no card or paid upgrades. See the [current deployment
+status](TOGETHER_ZERO_COST_LAUNCH_REPORT.md) and [setup guide](DEPLOY_RENDER.md).
 
 [Releases](https://github.com/ffbfhf229-collab/TOGETHER/releases) ·
 [Installation](docs/INSTALLATION.md) · [Build and release](docs/RELEASING.md) ·

@@ -138,6 +138,15 @@ jobs:
           fi
       - name: Install and start APK on Android emulator
         run: bash scripts/android-smoke.sh
+      - name: Preserve Android startup diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-startup-diagnostics
+          path: |
+            release-out/android/startup.xml
+            release-out/android/startup.png
+          retention-days: 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: android

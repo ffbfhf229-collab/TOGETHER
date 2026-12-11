@@ -38,7 +38,7 @@ try {
   const author = await browser.newContext();
   const demo = newPerson('demo');
   demo.nickname = 'sam_demo_' + demo.nickname.slice(-6);
-  demo.displayName = 'Sam · Demo account';
+  demo.displayName = 'Sam (demo)';
   await signUpApi(author, base, demo, { verify: true });
   const post = await api(author, base, 'POST', '/api/posts', { type: 'text', body: 'Anyone up for a game this weekend? âš½ This is a demonstration post in an isolated screenshot database.', categoryId: 'football', tags: ['football'] });
   if (post.status !== 200) throw new Error('Screenshot demo post failed');
