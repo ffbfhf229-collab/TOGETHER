@@ -38,6 +38,12 @@ for (const [label, args] of [
   let output = fs.readFileSync(file, 'utf8');
   for (const [name, value] of Object.entries(env)) if (/PASSWORD|SECRET|KEY/.test(name) && value) output = output.split(value).join('[redacted]');
   console.log(output.trim().split(/\r?\n/).slice(code === 0 ? -5 : -40).join('\n'));
+  if (code !== 0 && process.env.GITHUB_ACTIONS) {
+    // Annotations are public on a public repository, unlike job logs: name the stage and show its (redacted) tail.
+    const tail = output.trim().split(/\r?\n/).slice(-80).join('\n').replace(/\x1b\[[0-9;]*m/g, '');
+    const escape = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log(`::error title=release:check stage ${label} failed (exit ${code})::${escape(tail)}`);
+  }
   if (code !== 0) { console.error(`See ${file}`); process.exit(1); }
 }
 console.log('All release source checks passed. Evidence: ' + dir);
