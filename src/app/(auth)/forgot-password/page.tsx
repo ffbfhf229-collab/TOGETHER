@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Mail, MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { AuthFrame } from "@/components/auth-frame";
 import { Button, Input, Notice } from "@/components/ui/core";
 import { api, errorMessage } from "@/lib/client";
@@ -35,12 +35,12 @@ export default function ForgotPasswordPage() {
             }
           }}
         >
-          <Input label="E-mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail />} />
+          <Input label="E-mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           {error && <Notice tone="danger">{error}</Notice>}
           <Button type="submit" size="lg" block loading={busy}>Send reset link</Button>
         </form>
       )}
-      <p className="mt-8 border-t border-line pt-6 text-center text-callout text-fg-2"><Link href="/login" className="font-semibold text-accent hover:underline">Back to sign in</Link></p>
+      <p className="mt-8 text-callout text-fg-2"><Link href="/login" className="font-semibold text-accent hover:underline">Back to sign in</Link></p>
     </AuthFrame>
   );
 }

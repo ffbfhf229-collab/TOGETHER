@@ -4,9 +4,9 @@ import { useState } from "react";
 import useSWR from "swr";
 import { CalendarDays, CalendarPlus, LayoutList, Search } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
-import { HeroBand } from "@/components/motion";
+import { PageLead } from "@/components/motion";
 import { ButtonLink, Empty, ErrorState, Input, Select, Skeleton, Switch, Tabs } from "@/components/ui/core";
-import { EventCard, ExploreNav } from "@/components/groups";
+import { EventCard } from "@/components/groups";
 import { useInterests } from "@/components/pickers";
 import type { EventItem } from "@/lib/types";
 import { EventCalendar } from "./calendar";
@@ -35,20 +35,17 @@ export default function EventsPage() {
   }[scope];
   return (
     <>
-      <PageHeader title="Events" subtitle="Meet people at real, verified places" bell actions={<ButtonLink href="/events/new" size="sm" variant="secondary"><CalendarPlus className="size-4" /> New</ButtonLink>} />
+      <PageHeader width="lg" title="Events" lead bell actions={<ButtonLink href="/events/new" size="sm" variant="secondary"><CalendarPlus className="size-4" /> New</ButtonLink>} />
       <PageBody width="lg">
-        <HeroBand
-          compact
+        <PageLead
           className="mb-6"
           image="/landing/event_open_mic.webp"
           alt="A singer performing at an open-mic night in a small café"
           focus="center 35%"
-          eyebrow="Events"
-          title="Something on this week."
-          accent="Go together."
+          title="Something on this week. Go together."
           text="Concerts, matches, workshops and meetups at real places. Save the ones you like and see who else is going."
+          actions={<ButtonLink href="/events/new" className="max-lg:hidden"><CalendarPlus className="size-4" /> New event</ButtonLink>}
         />
-        <ExploreNav />
         <Tabs value={scope} onChange={(v) => { setScope(v); setPast(false); }} className="mb-4" items={[{ value: "upcoming", label: "Upcoming" }, { value: "mine", label: "Going" }, { value: "saved", label: "Saved" }, { value: "managing", label: "Organising" }]} />
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <div className="relative min-w-52 flex-1">

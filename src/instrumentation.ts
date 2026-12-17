@@ -25,12 +25,18 @@ export async function register() {
  * their unexpected errors the same way from src/server/api.ts.
  */
 export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
-  const { reportError } = await import("./server/report");
-  await reportError(err, {
-    path: request.path,
-    method: request.method,
-    route: context.routePath,
-    type: context.routeType,
-    digest: typeof err === "object" && err !== null && "digest" in err ? String((err as { digest: unknown }).digest) : undefined,
-  });
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { reportError } = await import("./server/report");
+    await reportError(err, {
+      path: request.path,
+      method: request.method,
+      route: context.routePath,
+      type: context.routeType,
+      digest: typeof err === "object" && err !== null && "digest" in err ? String((err as { digest: unknown }).digest) : undefined,
+    });
+  } else {
+    // Edge instrumentation cannot import the PostgreSQL/Node reporting module.
+    // Keep an operational event without credentials, headers or query values.
+    console.error("[error-report]", JSON.stringify({ runtime: "edge", method: request.method, route: context.routePath }));
+  }
 };

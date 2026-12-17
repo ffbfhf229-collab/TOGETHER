@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { Lock, LocateFixed, Sparkles } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
 import { Button, Card, Input, Notice, Select, Skeleton, Textarea, ErrorState } from "@/components/ui/core";
-import { AvatarUpload, CountrySelect, ImageDrop, InterestPicker, LanguagePicker } from "@/components/pickers";
+import { AvatarUpload, CityPicker, CountrySelect, ImageDrop, InterestPicker, LanguagePicker } from "@/components/pickers";
 import { useMe, useUser } from "@/components/providers";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/client";
@@ -17,7 +17,7 @@ import type { Interest } from "@/lib/types";
 
 type MyProfile = {
   nickname: string; displayName: string | null; bio: string; avatarId: string | null; avatarUrl: string | null; coverId: string | null; coverUrl: string | null; accent: string | null;
-  city: string | null; countryCode: string | null; languages: string[]; gender: string; goals: string[]; pinnedPostId: string | null; hasLocation: boolean; interests: Interest[];
+  city: string | null; cityId?: number | null; countryCode: string | null; languages: string[]; gender: string; goals: string[]; pinnedPostId: string | null; hasLocation: boolean; interests: Interest[];
   availability: Availability[];
 };
 
@@ -25,7 +25,7 @@ export default function EditProfilePage() {
   const { data, error, isLoading, mutate } = useSWR<{ profile: MyProfile }>("/api/profile/me");
   return (
     <>
-      <PageHeader title="Edit profile" back />
+      <PageHeader width="sm" title="Edit profile" back />
       <PageBody width="sm">
         {isLoading ? <Skeleton className="h-96 rounded-card" /> : error ? <ErrorState error={error} retry={() => mutate()} /> : data ? <Form key="form" initial={data.profile} reload={() => mutate()} /> : null}
       </PageBody>
@@ -33,7 +33,7 @@ export default function EditProfilePage() {
   );
 }
 
-const ACCENTS = ["#2f7bff", "#7c3aed", "#db2777", "#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#111827"];
+const ACCENTS = ["#5a14fb", "#7c3aed", "#db2777", "#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#111827"];
 
 function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
   const me = useUser();
@@ -45,7 +45,7 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
     nickname: initial.nickname,
     displayName: initial.displayName ?? "",
     bio: initial.bio,
-    city: initial.city ?? "",
+    city: { id: initial.cityId ?? null, name: initial.city ?? "" },
     countryCode: initial.countryCode ?? "",
     languages: initial.languages,
     availability: initial.availability ?? [],
@@ -67,7 +67,7 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
       const body: Record<string, unknown> = {
         displayName: f.displayName.trim() || null,
         bio: f.bio,
-        city: f.city.trim() || null,
+        ...(f.city.id !== null ? { cityId: f.city.id } : f.city.name ? {} : { city: null }),
         countryCode: f.countryCode || null,
         languages: f.languages,
         availability: f.availability,
@@ -95,7 +95,7 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
 
   return (
     <div className="space-y-5">
-      <Card className="space-y-5 p-5">
+      <Card className="space-y-5">
         <div className="flex items-center gap-5">
           <AvatarUpload name={f.nickname} url={avatar.url} onUploaded={(m) => setAvatar({ id: m.id, url: m.url })} />
           <div className="space-y-2">
@@ -105,10 +105,10 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
         </div>
         <Input label="Display name" optional value={f.displayName} onChange={(e) => set("displayName", e.target.value)} maxLength={40} error={errors.displayName} hint="Your name as you like to be called. Your @nickname stays the same." />
         <Input label="Nickname" value={f.nickname} onChange={(e) => set("nickname", e.target.value.trim())} maxLength={24} error={errors.nickname} hint="3–24 letters, numbers, _ or ." />
-        <Textarea label="Bio" value={f.bio} onChange={(e) => set("bio", e.target.value)} maxLength={bioLimit(me.plan)} counter rows={4} error={errors.bio} hint={extras ? undefined : "Plus members get 500 characters."} />
+        <Textarea label="Bio" value={f.bio} onChange={(e) => set("bio", e.target.value)} maxLength={bioLimit(me.plan)} counter rows={4} error={errors.bio} hint={extras ? undefined : `Premium members get ${bioLimit("premium")} characters.`} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <CountrySelect value={f.countryCode} onChange={(v) => set("countryCode", v)} error={errors.countryCode} />
-          <Input label="City" value={f.city} onChange={(e) => set("city", e.target.value)} error={errors.city} />
+          <CountrySelect value={f.countryCode} onChange={(v) => setF((x) => ({ ...x, countryCode: v, city: v === x.countryCode ? x.city : { id: null, name: "" } }))} error={errors.countryCode} />
+          <CityPicker countryCode={f.countryCode} value={f.city} onChange={(v) => set("city", v)} error={errors.city} />
         </div>
         <Select label="Gender" value={f.gender} onChange={(e) => set("gender", e.target.value)} hint="Only used for the Find Friends filter. Never shown.">
           <option value="unspecified">Prefer not to say</option>
@@ -118,10 +118,10 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
         </Select>
       </Card>
 
-      <Card className="space-y-4 p-5">
+      <Card className="space-y-4">
         <div className="flex items-center justify-between">
-          <p className="font-semibold">Profile look</p>
-          {!extras && <Link href="/premium" className="inline-flex items-center gap-1 text-caption font-semibold text-accent"><Sparkles className="size-4" /> Plus</Link>}
+          <h2 className="text-title-3 font-bold">Profile look</h2>
+          {!extras && <Link href="/premium" className="inline-flex items-center gap-1 text-caption font-semibold text-accent"><Sparkles className="size-4" /> Premium</Link>}
         </div>
         <div className={cn(!extras && "pointer-events-none opacity-50")}>
           <ImageDrop purpose="cover" url={cover.url} onUploaded={(m) => setCover({ id: m.id, url: m.url })} onClear={() => setCover({ id: null, url: null })} label="Add a cover image" />
@@ -132,31 +132,31 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
             ))}
           </div>
         </div>
-        {!extras && <p className="flex items-center gap-2 text-caption text-fg-3"><Lock className="size-4" /> Cover images, accent colours and pinned posts come with Plus and Master.</p>}
+        {!extras && <p className="flex items-center gap-2 text-caption text-fg-3"><Lock className="size-4" /> Cover images, accent colours and pinned posts come with TOGETHER PREMIUM.</p>}
       </Card>
 
-      <Card className="space-y-4 p-5">
-        <p className="font-semibold">Languages</p>
+      <Card className="space-y-4">
+        <h2 className="text-title-3 font-bold">Languages</h2>
         <LanguagePicker value={f.languages} onChange={(v) => set("languages", v)} />
         {errors.languages && <p className="text-caption text-danger">{errors.languages}</p>}
       </Card>
 
-      <Card className="space-y-4 p-5">
-        <p className="font-semibold">Interests</p>
+      <Card className="space-y-4">
+        <h2 className="text-title-3 font-bold">Interests</h2>
         <InterestPicker value={f.interests} onChange={(v) => set("interests", v)} min={1} max={interestLimit(me.plan)} />
         {errors.interests && <p className="text-caption text-danger">{errors.interests}</p>}
       </Card>
 
-      <Card className="space-y-3 p-5">
+      <Card className="space-y-3">
         <div>
-          <p className="font-semibold">When are you usually free?</p>
+          <h2 className="text-title-3 font-bold">When are you usually free?</h2>
           <p className="mt-1 text-caption text-fg-3">Helps Planet introduce you to people with time at the same moments. Optional.</p>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Usually free">
           {AVAILABILITY_IDS.map((a) => {
             const on = f.availability.includes(a);
             return (
-              <button key={a} type="button" aria-pressed={on} onClick={() => set("availability", on ? f.availability.filter((x) => x !== a) : [...f.availability, a])} className={cn("h-10 rounded-full border px-4 text-callout font-medium transition", on ? "border-accent bg-accent-soft text-accent" : "border-line hover:bg-surface-2")}>
+              <button key={a} type="button" aria-pressed={on} onClick={() => set("availability", on ? f.availability.filter((x) => x !== a) : [...f.availability, a])} className={cn("h-10 rounded-full px-4 text-callout font-medium transition-colors", on ? "bg-accent text-on-accent" : "bg-surface-2 hover:bg-surface-3")}>
                 {AVAILABILITY[a]}
               </button>
             );
@@ -164,13 +164,13 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
         </div>
       </Card>
 
-      <Card className="space-y-3 p-5">
-        <p className="font-semibold">Goals</p>
+      <Card className="space-y-3">
+        <h2 className="text-title-3 font-bold">Goals</h2>
         <div className="flex flex-wrap gap-2">
           {GOALS.map((g) => {
             const on = f.goals.includes(g.id);
             return (
-              <button key={g.id} type="button" onClick={() => set("goals", on ? f.goals.filter((x) => x !== g.id) : [...f.goals, g.id])} className={cn("h-10 rounded-full border px-4 text-callout font-medium transition", on ? "border-accent bg-accent-soft text-accent" : "border-line hover:bg-surface-2")}>
+              <button key={g.id} type="button" onClick={() => set("goals", on ? f.goals.filter((x) => x !== g.id) : [...f.goals, g.id])} className={cn("h-10 rounded-full px-4 text-callout font-medium transition-colors", on ? "bg-accent text-on-accent" : "bg-surface-2 hover:bg-surface-3")}>
                 {g.label}
               </button>
             );
@@ -215,8 +215,9 @@ function Form({ initial, reload }: { initial: MyProfile; reload: () => void }) {
         </Notice>
       )}
 
-      <div className="sticky bottom-[calc(var(--dock)+8px)] z-10 lg:bottom-4">
-        <Button size="lg" block loading={busy} onClick={save} className="shadow-pop">Save changes</Button>
+      <div className="save-bar">
+        <Link href="/profile/customize" className="text-callout font-semibold text-accent">Frames, name styles and themes</Link>
+        <Button loading={busy} onClick={save}>Save changes</Button>
       </div>
     </div>
   );

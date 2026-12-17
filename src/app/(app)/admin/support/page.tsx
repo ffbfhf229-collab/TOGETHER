@@ -41,7 +41,7 @@ export default function AdminSupport() {
       ) : (
         <div className="space-y-3">
           {items.map((r) => (
-            <Card key={r.id} className="p-4">
+            <Card key={r.id}>
               <div className="flex flex-wrap items-center gap-2 text-caption">
                 <Badge tone="accent">{SUPPORT_CATEGORIES[r.category] ?? r.category}</Badge>
                 <span className="text-fg-3">{fmtDate(r.createdAt, true)}</span>

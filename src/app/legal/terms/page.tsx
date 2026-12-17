@@ -30,8 +30,9 @@ export default function TermsPage() {
       </Sec>
       <Sec title="6. Plans and payments">
         <ul>
-          <li>Basic use is free (up to {PLANS.free.postsPerWeek} posts per week). Plus ({formatEuro(PLANS.plus.priceCents)}/month), Master ({formatEuro(PLANS.master.priceCents)}/month) and the Club plan ({formatEuro(PLANS.club.priceCents)}/month) are monthly subscriptions. Prices include VAT.</li>
-          <li>Subscriptions renew monthly until cancelled. You can cancel at any time in Settings → Subscription; the plan stays active until the end of the paid period.</li>
+          <li>{PLANS.free.name} is free forever (up to {PLANS.free.entitlements.postsPerWeek} posts per week). {PLANS.premium.name} (from {formatEuro(PLANS.premium.monthlyCents ?? 0)}/month, for you) and {PLANS.club.name} (from {formatEuro(PLANS.club.monthlyCents ?? 0)}/month, for a verified club) are separate subscriptions, billed monthly or, where offered, yearly. The price shown at checkout applies. Prices include VAT. Earlier Plus and Master subscriptions keep running on their existing terms until cancelled.</li>
+          <li>Subscriptions renew at the end of each billing period (month or year) until cancelled. You can cancel at any time in Settings → Subscription; the plan stays active until the end of the paid period.</li>
+          <li>Coins are earned in the app, through quests and, where we offer it, through a subscription. They have no cash value, cannot be bought, sold, transferred or paid out, and only unlock profile items in the Shop. Coins you have earned stay when a subscription ends; if a payment is refunded in full, the Coins granted for it are taken back as far as they are still there.</li>
           <li>Post promotions are one-time payments for the chosen number of days.</li>
           <li>Payments are processed by Stripe. Payments are only possible from age 18.</li>
           <li><strong>Right of withdrawal (EU consumers):</strong> you may withdraw from a purchase within 14 days without giving a reason by contacting us. If you asked us to start the service immediately, you pay for the part already provided.</li>

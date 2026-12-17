@@ -17,7 +17,7 @@ export const POST = handler({ auth: "user", limit: "upload" }, async ({ req, use
   const purpose = String(form.get("purpose") ?? "") as Purpose;
   if (!PURPOSES.includes(purpose)) throw badRequest("Unknown upload purpose.");
   if (purpose !== "avatar" && !user.onboarded) throw forbidden("Finish setting up your profile first.");
-  if (purpose === "cover" && !hasProfileExtras(user.plan)) throw forbidden("Profile covers are a Plus feature.");
+  if (purpose === "cover" && !hasProfileExtras(user.plan)) throw forbidden("Profile covers are a TOGETHER PREMIUM feature.");
   const file = form.get("file");
   if (!(file instanceof File)) throw badRequest("Choose a file to upload.");
   const durationMs = Number(form.get("durationMs") ?? 0) || null;

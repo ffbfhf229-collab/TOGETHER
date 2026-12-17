@@ -6,7 +6,9 @@ import useSWR from "swr";
 import { Check, Hash, Megaphone, Plus, Trash2, Volume2, X } from "lucide-react";
 import { Avatar, Button, Card, Input, Select, SectionTitle, Skeleton, Switch, Textarea } from "@/components/ui/core";
 import { Confirm } from "@/components/ui/overlay";
-import { ImageDrop, useInterests } from "@/components/pickers";
+import { CityPicker, CountrySelect, ImageDrop, useInterests } from "@/components/pickers";
+import { ACTIVITY_TYPES, type ActivityType } from "@/lib/constants";
+import { LANGUAGES } from "@/lib/geo";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/client";
 import type { Channel } from "@/lib/types";
@@ -19,6 +21,7 @@ export function ManagePanel({ d, reload }: { d: CommunityResponse; reload: () =>
     <div className="space-y-5">
       {(c.visibility === "private" || c.pendingRequests > 0) && <Requests slug={c.slug} reload={reload} />}
       <Details key={c.id + c.name} d={d} reload={reload} />
+      <Meeting key={`m-${c.id}-${c.activityType}-${c.cityId}`} d={d} reload={reload} />
       <Channels d={d} reload={reload} />
       <div>
         <SectionTitle>Banned members</SectionTitle>
@@ -42,7 +45,7 @@ function Requests({ slug, reload }: { slug: string; reload: () => void }) {
     }
   };
   return (
-    <Card className="p-5">
+    <Card>
       <SectionTitle>Join requests · {data?.items.length ?? 0}</SectionTitle>
       {isLoading ? <Skeleton className="h-16" /> : !data?.items.length ? <p className="text-callout text-fg-2">No open requests.</p> : (
         <ul className="divide-y divide-line">
@@ -69,7 +72,7 @@ function Details({ d, reload }: { d: CommunityResponse; reload: () => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   return (
-    <Card className="space-y-4 p-5">
+    <Card className="space-y-4">
       <SectionTitle>Details</SectionTitle>
       <div className="flex items-center gap-4">
         <ImageDrop purpose="community_avatar" url={avatar ? avatar.url : c.avatarUrl} onUploaded={(m) => setAvatar({ id: m.id, url: m.url })} onClear={() => setAvatar({ id: null, url: null })} aspect="aspect-square" className="w-24 shrink-0" label="Icon" />
@@ -108,6 +111,91 @@ function Details({ d, reload }: { d: CommunityResponse; reload: () => void }) {
   );
 }
 
+/** How the community meets: online, offline or hybrid, its language, city and regular schedule. */
+function Meeting({ d, reload }: { d: CommunityResponse; reload: () => void }) {
+  const c = d.community;
+  const toast = useToast();
+  const owner = c.myRole === "owner";
+  const [f, setF] = useState({
+    activityType: (c.activityType ?? "online") as ActivityType,
+    language: c.language ?? "",
+    countryCode: c.countryCode ?? "",
+    city: { id: c.cityId ?? null, name: c.city ?? "" },
+    schedule: !!c.schedule,
+    frequency: c.schedule?.frequency ?? ("weekly" as "weekly" | "biweekly" | "monthly"),
+    weekday: c.schedule?.weekday ?? 6,
+    time: c.schedule?.time ?? "10:00",
+    postPolicy: c.postPolicy ?? "members",
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const inPerson = f.activityType !== "online";
+  return (
+    <Card className="space-y-4">
+      <SectionTitle>How you meet</SectionTitle>
+      <Select label="Type" value={f.activityType} disabled={!owner} onChange={(e) => setF({ ...f, activityType: e.target.value as ActivityType })} hint={ACTIVITY_TYPES[f.activityType].description} error={errors.activityType}>
+        {(Object.keys(ACTIVITY_TYPES) as ActivityType[]).map((t) => <option key={t} value={t}>{ACTIVITY_TYPES[t].label}</option>)}
+      </Select>
+      <Select label="Main language" optional value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}>
+        <option value="">Any language</option>
+        {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+      </Select>
+      {inPerson && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CountrySelect value={f.countryCode} onChange={(v) => setF({ ...f, countryCode: v, city: v === f.countryCode ? f.city : { id: null, name: "" } })} error={errors.countryCode} />
+          <CityPicker countryCode={f.countryCode} value={f.city} onChange={(city) => setF({ ...f, city })} error={errors.cityId} />
+        </div>
+      )}
+      <Switch checked={f.schedule} onChange={(v) => setF({ ...f, schedule: v })} label="Regular schedule" description="Shown on the community page." />
+      {f.schedule && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Select label="How often" value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value as typeof f.frequency })}>
+            <option value="weekly">Every week</option>
+            <option value="biweekly">Every two weeks</option>
+            <option value="monthly">Every month</option>
+          </Select>
+          <Select label="Day" value={String(f.weekday)} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })}>
+            {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((n, i) => <option key={n} value={i}>{n}</option>)}
+          </Select>
+          <Input label="Time" type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} />
+        </div>
+      )}
+      <Select label="Who can post in the community feed" value={f.postPolicy} disabled={!owner} onChange={(e) => setF({ ...f, postPolicy: e.target.value as "members" | "moderators" })}>
+        <option value="members">All members</option>
+        <option value="moderators">Only owners and moderators</option>
+      </Select>
+      <Button
+        loading={busy}
+        onClick={async () => {
+          if (inPerson && f.city.id === null) return setErrors({ cityId: "Choose the city from the list" });
+          setBusy(true);
+          setErrors({});
+          try {
+            await api(`/api/communities/${c.slug}`, {
+              method: "PATCH",
+              body: {
+                ...(owner ? { activityType: f.activityType, postPolicy: f.postPolicy } : {}),
+                language: f.language || null,
+                ...(inPerson ? { countryCode: f.countryCode || null, cityId: f.city.id } : {}),
+                schedule: f.schedule ? { frequency: f.frequency, weekday: f.weekday, time: f.time } : null,
+              },
+            });
+            toast.success("Saved");
+            reload();
+          } catch (e) {
+            if (e instanceof ApiError && e.fields) setErrors(e.fields);
+            toast.error(e);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Save
+      </Button>
+    </Card>
+  );
+}
+
 function Channels({ d, reload }: { d: CommunityResponse; reload: () => void }) {
   const c = d.community;
   const toast = useToast();
@@ -131,7 +219,7 @@ function Channels({ d, reload }: { d: CommunityResponse; reload: () => void }) {
     }
   };
   return (
-    <Card className="p-5">
+    <Card>
       <SectionTitle>Channels</SectionTitle>
       <ul className="divide-y divide-line">
         {d.channels.map((ch) => (
@@ -203,7 +291,7 @@ function Danger({ slug, name }: { slug: string; name: string }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <Card className="border-danger/30 p-5">
+    <Card>
       <SectionTitle>Delete community</SectionTitle>
       <p className="text-callout text-fg-2">Deletes all channels, messages and memberships. Events and announcements are removed too.</p>
       <Button variant="danger" className="mt-3" onClick={() => setOpen(true)}><Trash2 className="size-4" /> Delete community</Button>

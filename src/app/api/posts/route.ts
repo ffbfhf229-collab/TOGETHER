@@ -1,17 +1,19 @@
 import { handler, requireGuardianConsent } from "@/server/api";
+import { assertVerificationRequirable } from "@/server/verification";
 import { postSchema } from "@/lib/validation";
 import { checkText, autoReport } from "@/server/moderation";
 import { postsThisWeek } from "@/server/posts";
 import { publish } from "@/server/realtime";
 import { badRequest, forbidden, paymentRequired } from "@/server/errors";
-import { PLANS, TEAM_POST_TYPES, type PostType } from "@/lib/constants";
+import { postsPerWeek, TEAM_POST_TYPES, type PostType } from "@/lib/constants";
 
 export const POST = handler({ auth: "member", body: postSchema, limit: "post" }, async ({ body, user, db }) => {
   requireGuardianConsent(user);
   const type = body.type as PostType;
   const isTeam = TEAM_POST_TYPES.includes(type);
+  if (isTeam && body.requiresVerification) assertVerificationRequirable();
   const text = [body.title ?? "", body.body, body.tags.join(" "), body.activity ?? "", body.scheduleText ?? ""].join("\n");
-  const { flagged } = await checkText(text, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt });
+  const { flagged } = await checkText(text, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id });
 
   // Team searches stay inside the author's age group.
   let ageMin = body.ageMin ?? null;
@@ -31,8 +33,22 @@ export const POST = handler({ auth: "member", body: postSchema, limit: "post" },
   }
 
   const id = await db(async (tx) => {
+    if (type === "community_announcement") {
+      const [r] = await tx`select app.community_role(${body.communityId!}) as role`;
+      if (!r || !["owner", "moderator"].includes(r.role)) throw forbidden("Only owners and moderators can post announcements.");
+    }
+    if (type === "community_post") {
+      // Active members only; a community can keep posting to its moderators.
+      const [c] = await tx<{ status: string; post_policy: string; role: string | null; member: boolean }[]>`
+        select c.status, c.post_policy, app.community_role(c.id) as role,
+               exists (select 1 from public.community_members m where m.community_id = c.id and m.user_id = ${user.id} and m.status = 'active') as member
+          from public.communities c where c.id = ${body.communityId!}`;
+      if (!c || !c.member) throw forbidden("Join the community to post in it.");
+      if (c.status !== "active") throw forbidden("This community isn't accepting posts right now.");
+      if (c.post_policy === "moderators" && !["owner", "moderator"].includes(c.role ?? "")) throw forbidden("In this community only moderators can post.");
+    }
     if (type !== "club_announcement") {
-      const limit = PLANS[user.plan].postsPerWeek;
+      const limit = postsPerWeek(user.plan);
       if (limit !== null) {
         const week = await postsThisWeek(tx, user.id);
         if (week.n >= limit) {
@@ -42,10 +58,6 @@ export const POST = handler({ auth: "member", body: postSchema, limit: "post" },
           );
         }
       }
-    }
-    if (type === "community_announcement") {
-      const [r] = await tx`select app.community_role(${body.communityId!}) as role`;
-      if (!r || !["owner", "moderator"].includes(r.role)) throw forbidden("Only owners and moderators can post announcements.");
     }
     let club: { name: string; slug: string } | null = null;
     if (type === "club_announcement") {
@@ -71,6 +83,7 @@ export const POST = handler({ auth: "member", body: postSchema, limit: "post" },
       select posts_visibility from public.user_privacy_settings where user_id = ${user.id}`;
     const [profile] = await tx<{ city: string | null; country_code: string | null }[]>`
       select city, country_code from public.profiles where user_id = ${user.id}`;
+    const inCommunity = type === "community_announcement" || type === "community_post";
     const realType: PostType = type === "text" && body.mediaIds.length
       ? (await tx`select kind from public.media where id = ${body.mediaIds[0]}`)[0]?.kind === "video" ? "video" : "photo"
       : type;
@@ -78,15 +91,16 @@ export const POST = handler({ auth: "member", body: postSchema, limit: "post" },
     const [post] = await tx<{ id: string }[]>`
       insert into public.posts (author_id, type, title, body, category_id, tags, city, country_code, visibility,
                                 community_id, club_id, activity, spots, age_min, age_max, skill_level, schedule_text,
-                                event_at, author_is_minor)
+                                event_at, author_is_minor, requires_verification)
       values (${user.id}, ${realType}, ${body.title ?? null}, ${body.body}, ${body.categoryId ?? null}, ${body.tags}::text[],
               ${body.city ?? profile?.city ?? null}, ${body.countryCode ?? profile?.country_code ?? null},
-              ${body.visibility ?? settings?.posts_visibility ?? "everyone"},
-              ${type === "community_announcement" ? body.communityId! : null}, ${type === "club_announcement" ? body.clubId! : null},
+              ${inCommunity ? "everyone" : (body.visibility ?? settings?.posts_visibility ?? "everyone")},
+              ${inCommunity ? body.communityId! : null}, ${type === "club_announcement" ? body.clubId! : null},
               ${isTeam ? (body.activity ?? null) : null}, ${isTeam ? (body.spots ?? null) : null}, ${ageMin}, ${ageMax},
               ${isTeam ? (body.skillLevel ?? "any") : null}, ${isTeam ? (body.scheduleText ?? null) : null},
-              ${isTeam && body.eventAt ? body.eventAt : null}, ${user.isMinor})
+              ${isTeam && body.eventAt ? body.eventAt : null}, ${user.isMinor}, ${isTeam && body.requiresVerification})
       returning id`;
+    if (type === "question") await tx`update public.posts set question_category = ${body.questionCategory ?? "other"} where id = ${post.id}`;
     for (const [i, mediaId] of body.mediaIds.entries()) {
       await tx`insert into public.post_media (post_id, media_id, position) values (${post.id}, ${mediaId}, ${i})`;
     }

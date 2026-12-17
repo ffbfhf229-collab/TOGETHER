@@ -128,7 +128,7 @@ export function VoiceRecorder({ onCancel, onRecorded }: { onCancel: () => void; 
       <button type="button" aria-label="Delete recording" onClick={onCancel} disabled={phase === "sending"} className="flex size-10 shrink-0 items-center justify-center rounded-full text-danger hover:bg-danger-soft disabled:opacity-40">
         <Trash2 className="size-5" />
       </button>
-      <div className="flex h-11 flex-1 items-center gap-3 rounded-[22px] border border-line bg-surface-2/60 px-4">
+      <div className="flex h-11 flex-1 items-center gap-3 rounded-[22px] border border-transparent bg-surface-2 px-4">
         <span className="relative flex size-2.5">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-danger opacity-60" />
           <span className="relative inline-flex size-2.5 rounded-full bg-danger" />
@@ -147,9 +147,9 @@ export function VoiceRecorder({ onCancel, onRecorded }: { onCancel: () => void; 
         aria-label="Send voice message"
         onClick={finish}
         disabled={phase !== "recording"}
-        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-gradient text-white transition active:scale-90 disabled:opacity-40"
+        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-90 disabled:opacity-40"
       >
-        {phase === "sending" ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-[18px]" />}
+        {phase === "sending" ? <Loader2 className="size-5 icon-loading" /> : <Send className="size-[18px]" />}
       </button>
     </div>
   );
@@ -157,7 +157,7 @@ export function VoiceRecorder({ onCancel, onRecorded }: { onCancel: () => void; 
 
 export function MicButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" aria-label="Record a voice message" onClick={onClick} disabled={disabled} className="mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-gradient text-white transition active:scale-90 disabled:opacity-40">
+    <button type="button" aria-label="Record a voice message" onClick={onClick} disabled={disabled} className="mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-90 disabled:opacity-40">
       <Mic className="size-5" />
     </button>
   );
@@ -180,7 +180,7 @@ export function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs
   const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
   return (
     <div className="flex w-60 max-w-full items-center gap-3 px-3 py-2.5">
-      <button type="button" onClick={toggle} aria-label={playing ? "Pause voice message" : "Play voice message"} className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", mine ? "bg-white/20 text-white" : "bg-accent text-white")}>
+      <button type="button" onClick={toggle} aria-label={playing ? "Pause voice message" : "Play voice message"} className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", mine ? "bg-white/20 text-white" : "bg-accent text-on-accent")}>
         {playing ? <Pause className="size-4" fill="currentColor" /> : <Play className="ml-0.5 size-4" fill="currentColor" />}
       </button>
       <div className="min-w-0 flex-1">

@@ -202,7 +202,7 @@ function compile(gl: WebGLRenderingContext, type: number, src: string) {
 function cssColor(value: string): [number, number, number] {
   const c = document.createElement("canvas").getContext("2d");
   if (!c) return [0.18, 0.48, 1];
-  c.fillStyle = "#2f7bff";
+  c.fillStyle = "#5a14fb";
   c.fillStyle = value;
   const v = c.fillStyle;
   if (v.startsWith("#")) {
@@ -276,10 +276,10 @@ export function Earth({ mode, className, onFail }: { mode: GlobeMode; className?
       accent: u("uAccent"), scan: u("uScan"), scanY: u("uScanY"), motion: u("uMotion"),
     };
 
-    let accentCss = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2f7bff";
+    let accentCss = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#5a14fb";
     let accent = cssColor(accentCss);
     const onAppearance = () => {
-      accentCss = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2f7bff";
+      accentCss = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#5a14fb";
       accent = cssColor(accentCss);
       schedule();
     };

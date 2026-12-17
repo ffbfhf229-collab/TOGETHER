@@ -3,13 +3,14 @@
 import { createContext, useContext, type ReactNode } from "react";
 import useSWR, { SWRConfig, useSWRConfig } from "swr";
 import { useRouter } from "next/navigation";
-import { MotionConfig } from "motion/react";
 import { ApiError, fetcher } from "@/lib/client";
+import { SoundLifecycle } from "./sound-settings";
+import { playSound } from "@/lib/sound";
+import { notifyPrefOf } from "@/lib/preferences";
 import { ToastProvider } from "./ui/toast";
 import { useRealtime } from "@/lib/realtime";
 import type { ConversationItem, Me } from "@/lib/types";
 import type { Preferences } from "@/lib/preferences";
-import { useAppearance } from "./theme";
 
 const MeCtx = createContext<{ me: Me | null; refresh: () => Promise<unknown> }>({ me: null, refresh: async () => null });
 
@@ -23,17 +24,9 @@ export function Providers({ children }: { children: ReactNode }) {
         shouldRetryOnError: (e) => !(e instanceof ApiError && e.status > 0 && e.status < 500),
       }}
     >
-      <Motion>
-        <ToastProvider>{children}</ToastProvider>
-      </Motion>
+      <ToastProvider><SoundLifecycle />{children}</ToastProvider>
     </SWRConfig>
   );
-}
-
-/** Animations follow Settings → Appearance → Motion (default: the system setting). */
-function Motion({ children }: { children: ReactNode }) {
-  const { motion } = useAppearance();
-  return <MotionConfig reducedMotion={motion === "reduced" ? "always" : motion === "full" ? "never" : "user"}>{children}</MotionConfig>;
 }
 
 export function MeProvider({ initial, children }: { initial: Me | null; children: ReactNode }) {
@@ -50,11 +43,11 @@ export function useUser(): Me {
   return me;
 }
 
-export type Badges = { notifications: number; messages: number; friendRequests: number };
+export type Badges = { notifications: number; messages: number; friendRequests: number; coins: number };
 
 export function useBadges() {
   const { data, mutate } = useSWR<Badges>("/api/badges", { refreshInterval: 60_000 });
-  return { badges: data ?? { notifications: 0, messages: 0, friendRequests: 0 }, refresh: mutate };
+  return { badges: data ?? { notifications: 0, messages: 0, friendRequests: 0, coins: 0 }, refresh: mutate };
 }
 
 /** Keeps badges and lists fresh from the live stream. */
@@ -64,6 +57,11 @@ export function LiveUpdates() {
   const { data: prefs } = useSWR<{ preferences: Preferences }>("/api/settings/preferences", { revalidateOnFocus: false });
   const refreshBadges = () => mutate("/api/badges");
   useRealtime("notification", (d: { type?: string }) => {
+    const key = d.type ? notifyPrefOf(d.type) : null;
+    if (!key || prefs?.preferences.notify[key] !== false) {
+      const type = d.type ?? '';
+      playSound(type === 'friend_match' ? 'match' : type.startsWith('friend_') ? 'friend' : type === 'invite' ? 'invite' : type.startsWith('community_') || type.startsWith('club_') ? 'community' : 'notification');
+    }
     refreshBadges();
     mutate((k) => typeof k === "string" && k.startsWith("/api/notifications"));
     if (d?.type === "friend_request" || d?.type === "friend_accepted") mutate((k) => typeof k === "string" && k.startsWith("/api/friends"));
@@ -72,6 +70,9 @@ export function LiveUpdates() {
   useRealtime("inbox", (d: { conversationId?: string }) => {
     refreshBadges();
     mutate("/api/conversations");
+    const conversations = cache.get("/api/conversations")?.data as { items?: ConversationItem[] } | undefined;
+    const received = conversations?.items?.find(c => c.id === d.conversationId);
+    if (d?.conversationId && prefs?.preferences.notify.messages !== false && !received?.muted) playSound("receive");
     // Desktop alert while TOGETHER is in the background (Settings → Notifications → Messages).
     if (!d?.conversationId || !document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
     if (prefs?.preferences.notify.messages === false) return;

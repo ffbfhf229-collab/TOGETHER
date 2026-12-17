@@ -5,6 +5,7 @@ import { mediaUrl } from "./storage";
 import { publish } from "./realtime";
 import { checkText, autoReport, checkDuplicateMessage } from "./moderation";
 import { pairInfo, directMessageBlocker, type Pair } from "./safety";
+import { assertMayMessage, screenMessage, queueReview } from "./trust";
 import { getPost, viewerOf } from "./posts";
 import { forbidden, notFound, badRequest } from "./errors";
 import type { ConversationItem, Message, MessageReactionGroup } from "@/lib/types";
@@ -191,6 +192,9 @@ async function writeAccess(tx: Tx, user: SessionUser, conversationId: string) {
   if (conv.closed_at) throw forbidden("This chat has ended.");
 
   let recipients: string[] = [];
+  // Restricted chats get the contact-information filter (see server/trust.ts).
+  let restricted = false;
+  let minorInvolved = user.isMinor;
   if (conv.kind === "intro") {
     const [other] = await tx<{ user_id: string }[]>`select user_id from public.conversation_members where conversation_id = ${conv.id} and user_id <> ${user.id}`;
     if (!other) throw forbidden("This chat has ended.");
@@ -198,6 +202,8 @@ async function writeAccess(tx: Tx, user: SessionUser, conversationId: string) {
     const blocker = pair ? introMessageBlocker(pair) : "You can't message this member.";
     if (blocker) throw forbidden(blocker);
     recipients = [other.user_id];
+    restricted = true;
+    minorInvolved ||= !!pair?.targetIsMinor;
   } else if (conv.kind === "direct") {
     const [other] = await tx<{ user_id: string }[]>`select user_id from public.conversation_members where conversation_id = ${conv.id} and user_id <> ${user.id}`;
     if (!other) throw forbidden("This conversation is closed.");
@@ -205,8 +211,15 @@ async function writeAccess(tx: Tx, user: SessionUser, conversationId: string) {
     const blocker = pair ? directMessageBlocker(user, other.user_id, pair) : "You can't message this member.";
     if (blocker) throw forbidden(blocker);
     recipients = [other.user_id];
+    minorInvolved ||= !!pair?.targetIsMinor;
+    restricted = !pair?.isFriend || minorInvolved;
   } else if (conv.kind === "group") {
-    recipients = (await tx<{ user_id: string }[]>`select user_id from public.conversation_members where conversation_id = ${conv.id} and user_id <> ${user.id}`).map((r) => r.user_id);
+    const rows = await tx<{ user_id: string; is_minor: boolean }[]>`
+      select cm.user_id, m.is_minor from public.conversation_members cm join public.members m on m.id = cm.user_id
+       where cm.conversation_id = ${conv.id} and cm.user_id <> ${user.id}`;
+    recipients = rows.map((r) => r.user_id);
+    minorInvolved ||= rows.some((r) => r.is_minor);
+    restricted = minorInvolved;
   } else {
     if (!communityRole) throw forbidden("Join the community to write here.");
     if (mutedUntil && mutedUntil.getTime() > Date.now()) throw forbidden("A moderator muted you in this community for now.");
@@ -215,7 +228,8 @@ async function writeAccess(tx: Tx, user: SessionUser, conversationId: string) {
     }
     if (conv.channel_kind === "voice") throw badRequest("This is a voice room.");
   }
-  return { conv, recipients };
+  await assertMayMessage(tx, user, restricted);
+  return { conv, recipients, chat: { restricted, minorInvolved } };
 }
 
 export async function sendMessage(
@@ -223,8 +237,8 @@ export async function sendMessage(
   user: SessionUser,
   conversationId: string,
   input: { body: string; mediaId?: string; sharedPostId?: string; replyToId?: string },
-): Promise<Message> {
-  const { conv, recipients } = await writeAccess(tx, user, conversationId);
+): Promise<Message & { safetyNotice: string | null }> {
+  const { conv, recipients, chat } = await writeAccess(tx, user, conversationId);
   if (input.replyToId) {
     const [target] = await tx<{ id: string }[]>`
       select id from public.messages
@@ -234,6 +248,7 @@ export async function sendMessage(
 
   const { flagged } = await checkText(input.body, { context: "message", isMinor: user.isMinor, accountCreatedAt: user.createdAt });
   await checkDuplicateMessage(tx, user.id, input.body);
+  const screen = await screenMessage(tx, user, conv.id, input.body, chat);
   let kind: Message["kind"] = input.sharedPostId ? "post" : "text";
   if (input.mediaId) {
     const [m] = await tx<{ kind: string }[]>`
@@ -249,10 +264,11 @@ export async function sendMessage(
     values (${conv.id}, ${user.id}, ${kind}, ${input.body}, ${input.mediaId ?? null}, ${input.sharedPostId ?? null}, ${input.replyToId ?? null})
     returning id, created_at`;
   if (flagged) await autoReport(tx, { type: "message", id: row.id, userId: user.id }, flagged);
+  else if (screen.review) await queueReview(tx, user, row.id, screen.review);
   await publish(tx, { topic: `conv:${conv.id}`, type: "message", data: { conversationId: conv.id, id: row.id } });
   if (recipients.length) await publish(tx, { to: recipients, type: "inbox", data: { conversationId: conv.id } });
   const [msg] = await loadMessages(tx, user, conv.id, new Date(row.created_at.getTime() + 1), 1);
-  return msg;
+  return { ...msg, safetyNotice: screen.notice };
 }
 
 /**
@@ -269,9 +285,11 @@ export async function editMessage(tx: Tx, user: SessionUser, id: string, body: s
   if (Date.now() - m.created_at.getTime() > MESSAGE_EDIT_MINUTES * 60_000) {
     throw badRequest(`Messages can only be edited in the first ${MESSAGE_EDIT_MINUTES} minutes.`);
   }
-  await writeAccess(tx, user, m.conversation_id);
+  const { chat } = await writeAccess(tx, user, m.conversation_id);
   if (body !== m.body) {
     const { flagged } = await checkText(body, { context: "message", isMinor: user.isMinor, accountCreatedAt: user.createdAt });
+    const screen = await screenMessage(tx, user, m.conversation_id, body, chat);
+    if (!flagged && screen.review) await queueReview(tx, user, id, screen.review);
     await tx`insert into public.message_edits (message_id, previous_body, reason) values (${id}, ${m.body}, 'edit')`;
     await tx`update public.messages set body = ${body}, edited_at = now() where id = ${id}`;
     if (flagged) await autoReport(tx, { type: "message", id, userId: user.id }, flagged);

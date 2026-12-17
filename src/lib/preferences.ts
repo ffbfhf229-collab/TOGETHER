@@ -1,12 +1,12 @@
 /** Member preferences shared by client and server (stored in public.user_preferences). */
 
 export const ACCENTS = [
-  { v: "blue", label: "Electric blue", color: "#4c7dff" },
-  { v: "violet", label: "Violet", color: "#7c5cff" },
-  { v: "pink", label: "Pink", color: "#e43d8a" },
-  { v: "orange", label: "Orange", color: "#e8590c" },
-  { v: "green", label: "Green", color: "#12a150" },
-  { v: "teal", label: "Teal", color: "#0d9488" },
+  { v: "blue", label: "TOGETHER violet", color: "#5a14fb" },
+  { v: "violet", label: "Orchid", color: "#9a2bc4" },
+  { v: "pink", label: "Pink", color: "#cc2a78" },
+  { v: "orange", label: "Orange", color: "#ff6a1a" },
+  { v: "green", label: "Green", color: "#147a43" },
+  { v: "teal", label: "Teal", color: "#0b7a71" },
 ] as const;
 export type Accent = (typeof ACCENTS)[number]["v"];
 export const ACCENT_KEYS = ACCENTS.map((a) => a.v) as [Accent, ...Accent[]];
@@ -24,11 +24,11 @@ export type DensityPref = (typeof DENSITY_PREFS)[number];
 
 export const APP_ICONS = [
   { v: "original", label: "Original" },
-  { v: "minimal", label: "Minimal" },
-  { v: "dark", label: "Dark" },
-  { v: "light", label: "Light" },
-  { v: "gradient", label: "Gradient" },
-  { v: "planet", label: "Planet" },
+  { v: "minimal", label: "White ring" },
+  { v: "dark", label: "Ink" },
+  { v: "light", label: "Paper" },
+  { v: "gradient", label: "Deep violet" },
+  { v: "planet", label: "Midnight" },
 ] as const;
 export type AppIcon = (typeof APP_ICONS)[number]["v"];
 export const APP_ICON_KEYS = APP_ICONS.map((a) => a.v) as [AppIcon, ...AppIcon[]];

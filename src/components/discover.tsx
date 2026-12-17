@@ -51,7 +51,7 @@ export function DiscoverRail() {
   if (!data) {
     return (
       <div className="space-y-4" aria-hidden>
-        {[0, 1].map((i) => <div key={i} className="skeleton h-52 rounded-[var(--radius-card)]" />)}
+        {[0, 1].map((i) => <div key={i} className="skeleton h-52 rounded-[var(--radius-card)]" style={{ animationDelay: `${i * 120}ms` }} />)}
       </div>
     );
   }
@@ -108,17 +108,17 @@ export function DiscoverRail() {
 
 function RailCard({ title, href, children }: { title: string; href?: string; children: ReactNode }) {
   return (
-    <section className="surface rounded-[var(--radius-card)] p-3">
-      <div className="flex items-center justify-between px-2 pt-1 pb-2">
-        <h2 className="text-callout font-semibold">{title}</h2>
-        {href && <Link href={href} className="rounded-[6px] text-caption font-semibold text-accent hover:underline">See all</Link>}
+    <section className="frame p-3">
+      <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
+        <h2 className="text-callout font-bold">{title}</h2>
+        {href && <Link href={href} className="tap rounded-[6px] text-caption font-semibold text-accent hover:underline">See all</Link>}
       </div>
       {children}
     </section>
   );
 }
 
-const line = "flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-[color-mix(in_srgb,var(--fg)_5%,transparent)]";
+const line = "flex items-center gap-3 rounded-field px-2 py-2 transition-colors hover:bg-[color-mix(in_srgb,var(--fg)_5%,transparent)]";
 
 function PersonLine({ p, sent, onAdd, onSkip }: { p: SuggestedPerson; sent: boolean; onAdd: () => void; onSkip: () => void }) {
   return (
@@ -134,7 +134,7 @@ function PersonLine({ p, sent, onAdd, onSkip }: { p: SuggestedPerson; sent: bool
         <span className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-micro font-semibold text-success"><Check className="size-3.5" /> Sent</span>
       ) : (
         <>
-          <button type="button" onClick={onAdd} aria-label={`Send ${p.nickname} a friend request`} className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent transition hover:bg-accent hover:text-white">
+          <button type="button" onClick={onAdd} aria-label={`Send ${p.nickname} a friend request`} className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent transition hover:bg-accent hover:text-on-accent">
             <UserPlus className="size-4" />
           </button>
           <button type="button" onClick={onSkip} aria-label={`Don't suggest ${p.nickname} for now`} className="inline-flex size-8 items-center justify-center rounded-full text-fg-3 opacity-60 transition group-hover:opacity-100 hover:bg-surface-2 hover:text-fg focus-visible:opacity-100">
@@ -151,7 +151,7 @@ function EventLine({ e }: { e: EventItem }) {
   return (
     <Link href={`/events/${e.id}`} className={line}>
       <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-accent-soft text-accent">
-        <span className="text-[9px] leading-none font-semibold uppercase">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
+        <span className="text-[9px] leading-none font-semibold">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
         <span className="text-body leading-tight font-semibold">{d.getDate()}</span>
       </span>
       <span className="min-w-0">
@@ -203,18 +203,18 @@ export function DiscoverInline() {
   const visiblePeople = data!.people.filter((p) => people.state[p.id] !== "gone");
   if (!visiblePeople.length && !data!.events.length) return null;
   return (
-    <section className="surface rounded-[var(--radius-card)] py-3" aria-label="Suggestions">
+    <section className="frame py-3" aria-label="Suggestions">
       {visiblePeople.length > 0 && (
         <>
           <div className="flex items-center justify-between px-4 pb-2">
             <h2 className="text-callout font-semibold">People you may know</h2>
-            <Link href="/friends" className="rounded-[6px] text-caption font-semibold text-accent">See all</Link>
+            <Link href="/friends" className="tap rounded-[6px] text-caption font-semibold text-accent">See all</Link>
           </div>
           <ul className="flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-none">
             {visiblePeople.map((p) => {
               const sent = people.state[p.id] === "sent";
               return (
-                <li key={p.id} className="relative w-36 shrink-0 snap-start rounded-[16px] border border-line bg-surface-2/50 p-3 text-center">
+                <li key={p.id} className="relative w-36 shrink-0 snap-start rounded-card bg-surface p-3 text-center">
                   <button type="button" onClick={() => people.skip(p)} aria-label={`Don't suggest ${p.nickname} for now`} className="absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-full text-fg-3 hover:bg-surface-2">
                     <X className="size-3.5" />
                   </button>
@@ -227,7 +227,7 @@ export function DiscoverInline() {
                     type="button"
                     disabled={sent}
                     onClick={() => people.add(p)}
-                    className={cn("mt-2.5 inline-flex h-8 w-full items-center justify-center gap-1 rounded-full text-caption font-semibold transition", sent ? "text-success" : "bg-accent text-white active:scale-95")}
+                    className={cn("mt-2.5 inline-flex h-8 w-full items-center justify-center gap-1 rounded-full text-caption font-semibold transition", sent ? "text-success" : "bg-accent text-on-accent active:scale-95")}
                   >
                     {sent ? <><Check className="size-3.5" /> Sent</> : <><UserPlus className="size-3.5" /> Add</>}
                   </button>
@@ -241,7 +241,7 @@ export function DiscoverInline() {
         <div className={cn(visiblePeople.length > 0 && "mt-3 border-t border-line pt-3")}>
           <div className="flex items-center justify-between px-4 pb-1">
             <h2 className="flex items-center gap-1.5 text-body font-semibold"><MapPin className="size-4 text-accent" /> Coming up in {data!.city}</h2>
-            <Link href="/events" className="text-caption font-semibold text-accent">See all</Link>
+            <Link href="/events" className="tap text-caption font-semibold text-accent">See all</Link>
           </div>
           <ul className="px-2">
             {data!.events.slice(0, 2).map((e) => <li key={e.id}><EventLine e={e} /></li>)}

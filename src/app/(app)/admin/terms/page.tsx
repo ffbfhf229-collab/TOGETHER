@@ -22,7 +22,7 @@ export default function AdminTerms() {
     <AdminPage title="Filter terms" subtitle="Words and phrases the text filter blocks or flags for review">
       <Notice className="mb-4">&quot;Block&quot; stops the text from being posted. &quot;Flag&quot; lets it through and opens a report for the team. Built-in protections (contact details for teens, links, etc.) always apply.</Notice>
       {isAdmin && (
-        <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-[1fr_140px_170px_auto] sm:items-end">
+        <Card className="mb-4 grid gap-3 sm:grid-cols-[1fr_140px_170px_auto] sm:items-end">
           <Input label="Term" value={f.term} onChange={(e) => setF({ ...f, term: e.target.value })} maxLength={80} />
           <Select label="Action" value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}><option value="flag">Flag</option><option value="block">Block</option></Select>
           <Select label="Category" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c} value={c}>{c.replace("_", " ")}</option>)}</Select>

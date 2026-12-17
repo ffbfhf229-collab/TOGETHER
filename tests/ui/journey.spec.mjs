@@ -24,7 +24,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   when.setHours(18, 0, 0, 0);
   const r = await api(hostCtx, baseURL, "POST", "/api/posts", {
     type: "event_participants", title, body: "Casual five-a-side, all levels welcome. Bring water.", activity: "Football",
-    spots: 3, categoryId: "football", city: "Uitown", eventAt: when.toISOString(),
+    spots: 3, categoryId: "football", city: "Bamberg", eventAt: when.toISOString(),
   });
   expect(r.status, JSON.stringify(r.body)).toBe(200);
   activityId = r.body.id;
@@ -90,11 +90,15 @@ test("onboarding: welcome → interests → goal → place → picked for you �
   await page.getByRole("button", { name: /Continue/ }).click();
   // Goal: continuing without one is refused
   await page.getByRole("button", { name: /Continue/ }).click();
-  await expect(page.getByText("Pick at least one")).toBeVisible();
+  // One copy per breakpoint (an alert under the buttons on phones, the hint line on wider screens).
+  await expect(page.getByText("Pick at least one").filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: /Find activities/ }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   // Place: saved when leaving this step
-  await page.getByLabel("City").fill("Uitown");
+  // Cities come from a real list: type, then pick the match.
+  await page.getByLabel("Country").selectOption("DE");
+  await page.getByLabel("City").fill("Bamberg");
+  await page.getByRole("option", { name: /^Bamberg/ }).first().click();
   await page.getByRole("button", { name: /Continue/ }).click();
   // Picked for you: real matches or an honest empty state, never placeholders
   await expect(page.getByRole("heading", { name: "Picked for you" })).toBeVisible();
@@ -113,7 +117,7 @@ test("Discover hub and unified search find the activity", async () => {
   await page.goto("/discover");
   await expect(page.getByRole("heading", { name: /Your people are out there/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /Activities/ })).toBeVisible();
-  await page.getByRole("button", { name: /Search people, activities/ }).click();
+  await page.getByRole("button", { name: "Search TOGETHER", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Search" });
   await dialog.getByRole("searchbox", { name: "Search TOGETHER" }).fill(`kickabout ${run}`);
   await expect(dialog.getByRole("heading", { name: "Activities" })).toBeVisible();

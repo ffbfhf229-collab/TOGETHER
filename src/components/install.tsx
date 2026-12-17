@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Download, RefreshCw, X } from "lucide-react";
+import type { DesktopReleases } from "@/server/releases";
 import { cn } from "@/lib/cn";
 
 /**
@@ -23,6 +24,18 @@ declare global {
 }
 
 export const INSTALL_EVENT = "tg-install-change";
+
+/** One primary action: use the real browser prompt, otherwise the platform's install guide. */
+export function DownloadTogetherButton({ className, releases }: { className?: string; releases?: DesktopReleases }) {
+  const { standalone, canPrompt, prompt, platform, browser } = useInstall();
+  const os = useSyncExternalStore(subscribe, () => /Windows/i.test(navigator.userAgent) ? "windows" : /Macintosh/i.test(navigator.userAgent) ? "mac" : "other", () => "other");
+  const native = platform === "desktop" && browser !== "inapp" && releases ? os === "windows" ? releases.windows : os === "mac" ? releases.macArm64 && releases.macX64 ? null : releases.macArm64 ?? releases.macX64 : null : null;
+  const [error, setError] = useState("");
+  if (standalone) return <Link href="/home" className={cn("press inline-flex h-12 items-center rounded-control bg-surface-2 px-6 text-callout font-semibold", className)}>Open TOGETHER</Link>;
+  const label = "Download TOGETHER";
+  if (native) return <a className={cn("press inline-flex h-12 items-center gap-2 rounded-control bg-accent px-6 text-callout font-semibold text-on-accent", className)} href={native.url} download={native.file}><Download className="size-4" />{label}</a>;
+  return <span className="inline-flex flex-col gap-2">{canPrompt ? <button type="button" className={cn("press inline-flex h-12 items-center justify-center gap-2 rounded-control bg-accent px-6 text-callout font-semibold text-on-accent", className)} onClick={() => { setError(""); void prompt().catch(() => setError("Installation is unavailable. Open the download page for your browser’s instructions.")); }}><Download className="size-4" />{label}</button> : <Link href="/download" className={cn("press inline-flex h-12 items-center justify-center gap-2 rounded-control bg-surface-2 px-6 text-callout font-semibold text-fg", className)}><Download className="size-4" />{label}</Link>}{error && <Link className="text-caption text-fg-2 max-w-xs" href="/download">{error}</Link>}</span>;
+}
 
 export type Platform = "ios" | "android" | "desktop";
 /** "inapp": the built-in browser of another app (Instagram, TikTok…), which can't install web apps. */
@@ -118,7 +131,7 @@ export function InstallNudge({ className }: { className?: string }) {
     window.dispatchEvent(new Event(NUDGE_KEY));
   };
   return (
-    <div className={cn("surface flex items-center gap-3 rounded-[16px] p-3", className)} role="region" aria-label="Get the app">
+    <div className={cn("frame flex items-center gap-3 p-3", className)} role="region" aria-label="Get the app">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/app-original-192.png" alt="" className="size-10 shrink-0 rounded-[11px]" />
       <span className="min-w-0 flex-1">
@@ -126,9 +139,9 @@ export function InstallNudge({ className }: { className?: string }) {
         <span className="block truncate text-micro text-fg-3">{platform === "ios" ? "Add it to your Home Screen" : "No app store needed"}</span>
       </span>
       {canPrompt ? (
-        <button type="button" onClick={() => void prompt()} className="press h-9 shrink-0 rounded-full bg-accent px-4 text-callout font-semibold text-white">Install</button>
+        <button type="button" onClick={() => void prompt()} className="press h-9 shrink-0 rounded-full bg-accent px-4 text-callout font-semibold text-on-accent">Install</button>
       ) : (
-        <Link href="/download" className="press inline-flex h-9 shrink-0 items-center rounded-full bg-accent px-4 text-callout font-semibold text-white">How</Link>
+        <Link href="/download" className="press inline-flex h-9 shrink-0 items-center rounded-full bg-accent px-4 text-callout font-semibold text-on-accent">How</Link>
       )}
       <button type="button" onClick={close} aria-label="Not now" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-surface-2 hover:text-fg">
         <X className="size-4" />
@@ -200,7 +213,7 @@ export function PwaSetup() {
       <div role="status" className="glass-panel glass-strong pointer-events-auto flex max-w-md items-center gap-3 rounded-[16px] py-2 pr-2 pl-4 text-callout text-fg">
         <RefreshCw className="size-4 shrink-0 text-accent" aria-hidden />
         <span className="min-w-0 flex-1 font-medium">A new version of TOGETHER is available.</span>
-        <button type="button" onClick={() => location.reload()} className="press h-8 shrink-0 rounded-full bg-accent px-3.5 font-semibold text-white">
+        <button type="button" onClick={() => location.reload()} className="press h-8 shrink-0 rounded-full bg-accent px-3.5 font-semibold text-on-accent">
           Reload
         </button>
         <button type="button" onClick={() => setDismissed(true)} aria-label="Later" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-surface-2 hover:text-fg">
@@ -226,11 +239,11 @@ export function DownloadAppLink({ className, compact }: { className?: string; co
     <Link
       href="/download"
       className={cn(
-        "group flex items-center gap-3 rounded-2xl border border-line bg-[color-mix(in_srgb,var(--surface)_60%,transparent)] px-3 py-2.5 transition hover:border-line-strong hover:bg-surface",
+        "group flex items-center gap-3 rounded-field px-3 py-2.5 transition hover:bg-surface-2",
         className,
       )}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-gradient text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition group-hover:scale-105">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent transition group-hover:scale-105">
         <Download className="size-[18px]" />
       </span>
       <span className="min-w-0 flex-1">

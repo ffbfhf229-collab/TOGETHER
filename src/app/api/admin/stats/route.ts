@@ -1,6 +1,6 @@
 import { handler } from "@/server/api";
 
-export const GET = handler({ auth: "staff" }, async ({ db }) => {
+export const GET = handler({ auth: "staff" }, async ({ db, user }) => {
   return db(async (tx) => {
     const [u] = await tx`
       select count(*)::int as total,
@@ -10,8 +10,8 @@ export const GET = handler({ auth: "staff" }, async ({ db }) => {
              count(*) filter (where is_minor)::int as minors,
              count(*) filter (where status = 'suspended')::int as suspended,
              count(*) filter (where status = 'banned')::int as banned,
-             count(*) filter (where plan = 'plus')::int as plus,
-             count(*) filter (where plan = 'master')::int as master
+             count(*) filter (where plan = 'premium')::int as premium,
+             count(*) filter (where plan in ('plus', 'master'))::int as legacy
         from public.members where status <> 'deleted'`;
     const [p] = await tx`
       select count(*) filter (where status <> 'removed')::int as total,
@@ -36,11 +36,12 @@ export const GET = handler({ auth: "staff" }, async ({ db }) => {
              count(*) filter (where venue_status = 'pending' and status = 'scheduled')::int as venue_queue
         from public.events`;
     const [money] = await tx`
-      select coalesce(sum(amount_cents) filter (where status = 'paid' and created_at > now() - interval '30 days'), 0)::int as revenue_30d,
+      select coalesce(sum(amount_cents - refunded_cents) filter (where status in ('paid', 'refunded') and created_at > now() - interval '30 days'), 0)::int as revenue_30d,
              count(*) filter (where status = 'failed' and created_at > now() - interval '30 days')::int as failed_30d
         from public.payments`;
     const [s] = await tx`
       select count(*) filter (where plan = 'club' and status in ('active','trialing','past_due'))::int as club,
+             count(*) filter (where plan = 'premium' and status in ('active','trialing','past_due'))::int as premium,
              count(*) filter (where status = 'past_due')::int as past_due
         from public.subscriptions`;
     const signups = await tx<{ day: string; n: number }[]>`
@@ -53,6 +54,7 @@ export const GET = handler({ auth: "staff" }, async ({ db }) => {
              (select count(*)::int from public.posts x where x.created_at >= d and x.created_at < d + interval '1 day') as n
         from generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d
        order by d`;
-    return { users: u, posts: p, reports: r, clubs: c, communities: g.communities, support: sup.open, events: e, money, subscriptions: s, series: { signups, posts } };
+    // Revenue is for administrators only; moderators see the counts.
+    return { users: u, posts: p, reports: r, clubs: c, communities: g.communities, support: sup.open, events: e, money: user.role === "admin" ? money : null, subscriptions: s, series: { signups, posts } };
   });
 });

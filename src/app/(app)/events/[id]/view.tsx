@@ -12,7 +12,7 @@ import { ReportDialog, type ReportTarget } from "@/components/report";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/client";
 import { hueOf, tonalCover, toLocalInput } from "@/lib/format";
-import { AGE_POLICIES } from "@/lib/constants";
+import { AGE_POLICIES, VENUE_KINDS, type VenueKind } from "@/lib/constants";
 import { cn } from "@/lib/cn";
 import type { EventItem } from "@/lib/types";
 import type { Plan } from "@/lib/constants";
@@ -92,7 +92,7 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
   return (
     <>
       <PageHeader
-        title={e.title}
+        kind="Event"
         back
         actions={
           <>
@@ -117,28 +117,29 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
         <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
           <div className="space-y-5">
             <Card className="overflow-hidden">
-              <div className="relative aspect-[2/1]" style={e.coverUrl ? undefined : { background: tonalCover(hue) }}>
+              <div className={cn("relative aspect-[2/1] overflow-hidden rounded-card", e.status === "cancelled" && "opacity-50 grayscale")} style={e.coverUrl ? undefined : { background: tonalCover(hue) }}>
                 {e.coverUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={e.coverUrl} alt="" className="size-full object-cover" />
                 ) : (
                   <CalendarDays className="absolute top-1/2 left-1/2 size-16 -translate-1/2 text-white/50" />
                 )}
-                {e.status === "cancelled" && <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold tracking-wide text-white uppercase">Cancelled</span>}
-              </div>
-              <div className="p-5">
+                              </div>
+              <div className="pt-5">
                 <p className="text-callout font-semibold text-accent">{start.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
-                <h1 className="mt-1 font-display text-title-1 leading-tight font-semibold">{e.title}</h1>
+                <h1 className="mt-1 font-display text-title-1 leading-tight font-bold text-balance">{e.title}</h1>
                 <div className="mt-3 flex flex-wrap gap-1.5">
+                  {e.status === "cancelled" && <Badge tone="danger">Cancelled</Badge>}
                   {e.category && <Badge>{e.category.name}</Badge>}
                   {e.agePolicy !== "all_ages" && <Badge tone="warning">{AGE_POLICIES[e.agePolicy].label}</Badge>}
+                  {e.requiresVerification && <Badge tone="accent">Verified participants only</Badge>}
                   {e.viewer.registered && <Badge tone="success">You&apos;re going</Badge>}
                 </div>
                 {e.description && <p className="mt-4 text-body leading-relaxed break-words whitespace-pre-wrap">{e.description}</p>}
               </div>
             </Card>
             {e.rules && (
-              <Card className="p-5">
+              <Card>
                 <SectionTitle>Rules and what to bring</SectionTitle>
                 <p className="text-body break-words whitespace-pre-wrap text-fg-2">{e.rules}</p>
               </Card>
@@ -147,7 +148,7 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
           </div>
 
           <div className="space-y-4">
-            <Card className="space-y-4 p-5 text-callout">
+            <Card className="space-y-4 text-callout">
               <Row icon={<Clock />} title={start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + (end ? ` – ${end.toLocaleString("en-GB", end.toDateString() === start.toDateString() ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "")} text={start.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} />
               {e.online ? (
                 <Row
@@ -174,6 +175,13 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
                 text={
                   <>
                     {e.address ? <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(e.address)}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">{e.address}</a> : e.city}
+                    {e.venueKind && <span className="block text-caption text-fg-3">{VENUE_KINDS[e.venueKind as VenueKind] ?? "Public place"}</span>}
+                    {e.hybrid && e.onlineUrl && e.viewer.upcoming && (
+                      <a href={e.onlineUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex max-w-full items-center gap-1 font-semibold text-accent hover:underline">
+                        <Video className="size-3.5 shrink-0" /><span className="truncate">{e.onlineUrl.replace(/^https:\/\//, "")}</span>
+                      </a>
+                    )}
+                    {e.hybrid && !e.onlineUrl && <span className="mt-1 block text-caption text-fg-3">Also online: the link is shown once you register.</span>}
                     <span className="mt-1 flex items-center gap-1 text-micro text-fg-3"><ShieldCheck className="size-3.5" />{e.addressNote}</span>
                   </>
                 }
@@ -181,23 +189,23 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
               )}
               <Row icon={<Users />} title={`${e.participantCount} going`} text={left !== null ? (left > 0 ? `${left} of ${e.maxParticipants} spots left` : "Full") : "No limit"} />
               {e.club && (
-                <Link href={`/clubs/${e.club.slug}`} className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 hover:bg-surface-3">
+                <Link href={`/clubs/${e.club.slug}`} className="row-hover flex items-center gap-3 border-t border-line pt-4">
                   <Avatar src={e.club.logoUrl} name={e.club.name} size={36} className="rounded-xl" />
                   <span className="min-w-0 flex-1"><span className="block text-micro text-fg-3">Organised by</span><span className="flex items-center gap-1 truncate font-semibold">{e.club.name}<BadgeCheck className="size-4 text-accent" /></span></span>
                 </Link>
               )}
               {e.community && (
-                <Link href={`/communities/${e.community.slug}`} className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 hover:bg-surface-3">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent"><Hash className="size-5" /></span>
+                <Link href={`/communities/${e.community.slug}`} className="row-hover flex items-center gap-3 border-t border-line pt-4">
+                  <span className="flex size-9 items-center justify-center text-accent"><Hash className="size-5" /></span>
                   <span className="min-w-0 flex-1"><span className="block text-micro text-fg-3">Organised by the community</span><span className="block truncate font-semibold">{e.community.name}</span></span>
                 </Link>
               )}
             </Card>
-            <div className="fixed inset-x-0 bottom-[var(--dock)] z-30 border-t border-line bg-surface/90 p-4 backdrop-blur-xl lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+            <div className="fixed inset-x-0 bottom-[var(--dock)] z-30 border-t border-line bg-bg p-3 lg:static lg:border-0 lg:p-0">
               {e.viewer.registered ? (
                 <Button variant="secondary" size="lg" block onClick={() => setUnregister(true)} disabled={e.status !== "scheduled"}>Cancel my registration</Button>
               ) : e.viewer.canRegister ? (
-                <Button size="lg" block loading={busy} onClick={register}>Register · free</Button>
+                <Button variant="accent" size="lg" block loading={busy} onClick={register}>Register · free</Button>
               ) : (
                 <Button size="lg" block disabled>{e.viewer.reason ?? "Registration closed"}</Button>
               )}
@@ -213,7 +221,7 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
                 <a
                   href={`/api/events/${e.id}/calendar`}
                   download
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line bg-surface-2 text-body font-semibold transition hover:bg-surface-3"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-control bg-surface-2 text-callout font-semibold transition hover:bg-surface-3"
                 >
                   <CalendarPlus className="size-[18px]" /> Add to calendar
                 </a>
@@ -277,7 +285,7 @@ function EventBody({ e, set, reload }: { e: EventItem; set: (e: EventItem) => vo
 function Row({ icon, title, text }: { icon: React.ReactNode; title: React.ReactNode; text: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-fg-2 [&_svg]:size-[18px]">{icon}</span>
+      <span className="flex w-7 shrink-0 pt-0.5 text-fg-2 [&_svg]:size-[18px]">{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{title}</p>
         <div className="text-fg-2">{text}</div>
@@ -289,7 +297,7 @@ function Row({ icon, title, text }: { icon: React.ReactNode; title: React.ReactN
 function Participants({ id }: { id: string }) {
   const { data, isLoading, error } = useSWR<{ items: { id: string; nickname: string; avatarUrl: string | null; plan: Plan; registeredAt: string; ageGroup?: string }[]; total: number; hidden: number }>(`/api/events/${id}/participants`);
   return (
-    <Card className="p-5">
+    <Card>
       <SectionTitle>Registered · {data?.total ?? "…"}</SectionTitle>
       {isLoading ? <Skeleton className="h-20" /> : error ? <p className="text-callout text-danger">{error.message}</p> : !data?.items.length ? <p className="text-callout text-fg-2">Nobody has registered yet.</p> : (
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -340,7 +348,7 @@ function EditEvent({ e, onClose, onSaved }: { e: EventItem; onClose: () => void;
         if (f.onlineUrl.trim() && f.onlineUrl.trim() !== (e.onlineUrl ?? "")) body.onlineUrl = f.onlineUrl.trim();
       } else {
         if (f.venueName !== e.venueName) body.venueName = f.venueName;
-        if (e.club && f.address.trim() && f.address.trim() !== (e.address ?? "")) body.address = f.address.trim();
+        if (f.address.trim() && f.address.trim() !== (e.address ?? "")) body.address = f.address.trim();
       }
       const max = f.maxParticipants ? Number(f.maxParticipants) : null;
       if (max !== e.maxParticipants) body.maxParticipants = max;
@@ -365,7 +373,7 @@ function EditEvent({ e, onClose, onSaved }: { e: EventItem; onClose: () => void;
           <Input label="Starts" type="datetime-local" value={f.startsAt} onChange={(ev) => setF({ ...f, startsAt: ev.target.value })} error={errors.startsAt} />
           <Input label="Ends" optional type="datetime-local" value={f.endsAt} onChange={(ev) => setF({ ...f, endsAt: ev.target.value })} error={errors.endsAt} />
         </div>
-        {e.online ? (
+        {e.online || e.hybrid ? (
           <>
             <Input label="Link to join" type="url" inputMode="url" value={f.onlineUrl} onChange={(ev) => setF({ ...f, onlineUrl: ev.target.value })} maxLength={500} error={errors.onlineUrl} hint="Only registered participants see it." />
             {f.onlineUrl.trim() !== (e.onlineUrl ?? "") && f.onlineUrl.trim() && <Notice tone="warning">Participants are notified about the new link.</Notice>}
@@ -373,8 +381,8 @@ function EditEvent({ e, onClose, onSaved }: { e: EventItem; onClose: () => void;
         ) : (
           <>
             <Input label={e.club ? "Venue name" : "Public meeting point"} value={f.venueName} onChange={(ev) => setF({ ...f, venueName: ev.target.value })} error={errors.venueName} />
-            {e.club && <Input label="Address" value={f.address} onChange={(ev) => setF({ ...f, address: ev.target.value })} error={errors.address} hint="A new address is reviewed by our team before it's shown." />}
-            {(f.venueName !== e.venueName || (e.club && f.address.trim() !== (e.address ?? "") && f.address.trim())) && <Notice tone="warning">Participants are notified, and a changed venue is checked by our team before the address is shown.</Notice>}
+            <Input label="Address" optional={!e.club} value={f.address} onChange={(ev) => setF({ ...f, address: ev.target.value })} error={errors.address} hint="A new address is reviewed by our team. Only registered participants see it." />
+            {(f.venueName !== e.venueName || (f.address.trim() !== (e.address ?? "") && f.address.trim())) && <Notice tone="warning">Participants are notified, and a changed venue is checked by our team before the address is shown.</Notice>}
           </>
         )}
         <Input label="Maximum participants" optional type="number" min={1} value={f.maxParticipants} onChange={(ev) => setF({ ...f, maxParticipants: ev.target.value })} error={errors.maxParticipants} />

@@ -220,7 +220,7 @@ export function VoiceRoom({ channelId, name, member }: { channelId: string; name
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto max-w-3xl">
           <div className="mb-6 text-center">
-            <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-accent-soft text-accent"><Headphones className="size-7" /></span>
+            <span className="mx-auto mb-3 flex size-14 items-center justify-center text-accent"><Headphones className="size-7" /></span>
             <h2 className="text-xl font-semibold">{name}</h2>
             <p className="text-callout text-fg-3">{list.length ? `${list.length} of 8 in the room` : "Nobody is here yet"}</p>
           </div>
@@ -277,7 +277,7 @@ function RemoteAudio({ stream }: { stream: MediaStream }) {
 function Tile({ p, self, stream, status }: { p: Participant; self: boolean; stream: MediaStream | null; status: string | null }) {
   const speaking = useSpeaking(stream, p.muted);
   return (
-    <div className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center shadow-card">
+    <div className="flex flex-col items-center gap-2 rounded-card bg-surface p-4 text-center">
       <span className={cn("rounded-full p-1 transition-shadow duration-150", speaking ? "shadow-[0_0_0_3px_var(--success)]" : "shadow-[0_0_0_3px_transparent]")}>
         <Avatar src={p.avatarUrl} name={p.nickname} size={64} />
       </span>

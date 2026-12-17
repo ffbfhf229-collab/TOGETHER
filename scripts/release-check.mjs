@@ -14,6 +14,7 @@ const env = { ...process.env, DATA_DIR: dir, DATABASE_MODE: 'embedded', DB_PORT:
   DB_NAME: 'together_release_check', DB_SUPERUSER_PASSWORD: secret(), DB_APP_PASSWORD: password,
   DATABASE_URL: `postgres://together_app:${password}@127.0.0.1:54339/together_release_check`,
   SESSION_SECRET: secret(), DOCUMENT_ENCRYPTION_KEY: secret(), APP_URL: 'http://127.0.0.1:3198',
+  AI_PROVIDER: 'builtin', AI_API_KEY: '', AUTH_PROVIDER: 'local', STORAGE_DRIVER: 'local', FIREBASE_AUTH_EMULATOR_HOST: '', FIREBASE_API_KEY: '', FIREBASE_SERVICE_ACCOUNT_JSON: '',
   NEXT_TELEMETRY_DISABLED: '1', MAIL_TRANSPORT: 'outbox', SMTP_HOST: '', GMAIL_USER: '', GMAIL_APP_PASSWORD: '' };
 for (const name of ['BASE_URL', 'UI_BASE_URL']) delete env[name];
 for (const [label, args] of [
@@ -21,6 +22,7 @@ for (const [label, args] of [
   ['typecheck', ['node_modules/typescript/bin/tsc', '--noEmit']],
   ['lint', ['node_modules/eslint/bin/eslint.js', '.']],
   ['release-guards', ['--test', 'tests/release-guards.test.cjs']],
+  ['credential-redaction', ['--test', 'tests/redact.test.mjs']],
   ['hosted-config', ['--test', 'tests/hosted-config.test.mjs']],
   ['storage', ['tests/storage-s3.test.mjs']],
   ['api', ['tests/e2e.mjs']],

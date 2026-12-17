@@ -8,6 +8,9 @@ import { deleteStored } from "@/server/storage";
 import { audit } from "@/server/notify";
 import { sendMail } from "@/server/mail";
 import { badRequest } from "@/server/errors";
+import { firebaseEnabled, withFirebase } from '@/server/firebase';
+import { firebaseLogin } from '@/server/firebase-provider.mjs';
+import { drainFirebaseDeletions } from '@/server/firebase-cleanup';
 
 /**
  * GDPR Art. 17: deletes the account and personal data for good.
@@ -15,8 +18,11 @@ import { badRequest } from "@/server/errors";
  * clubs/communities others still use (ownership moves on or the club is paused).
  */
 export const POST = handler({ auth: "user", body: deleteAccountSchema, limit: "passwordReset" }, async ({ user, body }) => {
-  const [row] = await asSystem((tx) => tx<{ password_hash: string | null }[]>`select password_hash from public.users where id = ${user.id}`);
-  if (!(await verifyPassword(body.password, row?.password_hash ?? null))) {
+  const [row] = await asSystem((tx) => tx<{ password_hash: string | null; firebase_uid: string | null }[]>`select password_hash, firebase_uid from public.users where id = ${user.id}`);
+  const passwordOk = firebaseEnabled()
+    ? (await withFirebase(() => firebaseLogin(user.email, body.password))).uid === row?.firebase_uid
+    : await verifyPassword(body.password, row?.password_hash ?? null);
+  if (!passwordOk) {
     throw badRequest("Your password is incorrect.", { password: "Incorrect password" });
   }
   await cancelAllForDeletedAccount(user.id);
@@ -53,6 +59,7 @@ export const POST = handler({ auth: "user", body: deleteAccountSchema, limit: "p
 
     const media = await tx<{ storage_key: string }[]>`delete from public.media where owner_id = ${id} returning storage_key`;
     await audit(tx, null, "account.deleted", { type: "user", id: sha256(id).slice(0, 16) }, { plan: user.plan });
+    if (row.firebase_uid) await tx`insert into public.firebase_deletion_queue (uid) values (${row.firebase_uid}) on conflict do nothing`;
     await tx`delete from public.users where id = ${id}`;
     // A chat without members can never be opened again: drop it with its (already emptied) messages.
     if (chats.length) {
@@ -64,7 +71,8 @@ export const POST = handler({ auth: "user", body: deleteAccountSchema, limit: "p
   });
   await deleteStored(keys);
   await clearSessionCookie();
-  await sendMail({
+  await drainFirebaseDeletions().catch(() => console.error('[auth] Provider cleanup queued for maintenance.'));
+  if (!firebaseEnabled()) await sendMail({
     to: user.email,
     subject: "Your TOGETHER account was deleted",
     heading: "Account deleted",

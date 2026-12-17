@@ -3,7 +3,8 @@ import { handler } from "@/server/api";
 import { startCheckout } from "@/server/billing";
 
 const schema = z.object({
-  plan: z.enum(["plus", "master", "club"]),
+  // TOGETHER PREMIUM (for you) or TOGETHER CLUB (for a club you own). Legacy Plus/Master are no longer sold.
+  plan: z.enum(["premium", "club"]),
   clubId: z.uuid().optional(),
   interval: z.enum(["month", "year"]).optional().default("month"),
 });

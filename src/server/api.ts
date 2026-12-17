@@ -8,6 +8,8 @@ import { rateLimit, type LimitName } from "./rate-limit";
 import { env } from "./env";
 import { hmac } from "./crypto";
 import { reportError } from "./report";
+import { enforcePlatform } from "./platform";
+import "./zod-messages";
 
 type AuthLevel = "none" | "user" | "member" | "staff" | "admin";
 
@@ -44,7 +46,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * header your host sets itself; a header the visitor could send is forgeable.
  */
 let ipSourceLogged = false;
-function clientIp(req: NextRequest): string {
+export function clientIp(req: NextRequest): string {
   const named = process.env.CLIENT_IP_HEADER?.trim().toLowerCase();
   const fromHeader = named ? req.headers.get(named)?.split(",")[0]?.trim() : undefined;
   const hops = Math.max(1, Math.floor(Number(process.env.TRUSTED_PROXY_HOPS)) || 1);
@@ -120,6 +122,8 @@ export function handler<S extends z.ZodType | undefined = undefined, A extends A
   return async (req: NextRequest, context?: { params?: Promise<Record<string, string>> }) => {
     try {
       checkOrigin(req);
+      // Maintenance mode and feature flags set by the owner in TOGETHER ADMIN.
+      await enforcePlatform(req.method, req.nextUrl.pathname);
       const user = await loadSession(req.cookies.get(SESSION_COOKIE)?.value);
       const write = !SAFE_METHODS.has(req.method);
 

@@ -3,10 +3,12 @@ import { asSystem } from "@/server/db";
 import { consentPolicyFor, latestConsent, openConsentRequest, sendGuardianEmail } from "@/server/consent";
 import { guardianRequestSchema } from "@/lib/validation";
 import { badRequest } from "@/server/errors";
+import { firebaseEnabled } from '@/server/firebase';
+import { env } from '@/server/env';
 
 export const GET = handler({ auth: "user" }, async ({ user, db }) => {
   const consent = await db((tx) => latestConsent(tx, user.id));
-  return { needsGuardian: user.needsGuardian, consent };
+  return { needsGuardian: user.needsGuardian, consent, delivery: firebaseEnabled() ? 'share' : 'email' };
 });
 
 export const POST = handler({ auth: "user", body: guardianRequestSchema, limit: "emailResend" }, async ({ user, body }) => {
@@ -21,6 +23,7 @@ export const POST = handler({ auth: "user", body: guardianRequestSchema, limit: 
     const token = await openConsentRequest(tx, user.id, body.guardianEmail, policy);
     return { token, nickname: u?.nickname ?? "", consentAge: policy.consentAge };
   }, user.id);
+  if (firebaseEnabled()) return { ok: true, guardianUrl: `${env.appUrl}/guardian-consent?token=${sent.token}` };
   await sendGuardianEmail(body.guardianEmail, sent.nickname, user.age, sent.consentAge, sent.token);
   return { ok: true };
 });

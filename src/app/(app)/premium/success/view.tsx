@@ -30,9 +30,9 @@ export function PremiumSuccess({ sessionId }: { sessionId: string | null }) {
   }, [sessionId, refresh]);
   return (
     <>
-      <PageHeader title="Payment" />
+      <PageHeader width="sm" title="Payment" />
       <PageBody width="sm">
-        <Card className="p-8 text-center">
+        <Card>
           {state === "loading" ? (
             <div className="flex flex-col items-center gap-3 py-6"><Spinner /><p className="text-fg-2">Confirming your payment…</p></div>
           ) : state === "done" ? (

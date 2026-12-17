@@ -37,7 +37,7 @@ function ReportForm({ target, onDone }: { target: ReportTarget; onDone: () => vo
             key={id}
             type="button"
             onClick={() => setReason(id)}
-            className={cn("flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-callout font-medium transition", reason === id ? "border-accent bg-accent-soft" : "border-line hover:bg-surface-2")}
+            className={cn("flex items-center gap-3 rounded-field px-3.5 py-2.5 text-left text-callout font-medium transition-colors", reason === id ? "bg-accent-soft" : "hover:bg-surface-2")}
           >
             <span className={cn("size-4 shrink-0 rounded-full border-2", reason === id ? "border-accent bg-accent shadow-[inset_0_0_0_2px_var(--surface)]" : "border-line-strong")} />
             {label}

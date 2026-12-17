@@ -35,6 +35,8 @@ const build = process.env.TOGETHER_BUILD || new Date().toISOString();
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Keep one-time authentication links out of Next dev request logs.
+  logging: { incomingRequests: { ignore: [/[?&](?:token|oobCode|key|api_?key|(?:new|current)?password|access_token|id_token|refresh_token)=/i] } },
   env: { TOGETHER_BUILD: build },
   // Development only: also serve the dev server on the loopback IP (handy for testing a second signed-in account).
   allowedDevOrigins: ["127.0.0.1"],

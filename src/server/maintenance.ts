@@ -6,6 +6,8 @@ import { audit } from "./notify";
 import { expirePlanet } from "./planet";
 import { expireCalls } from "./calls";
 import { sendEventReminders } from "./reminders";
+import { recordJobRun } from "./platform";
+import { drainFirebaseDeletions } from './firebase-cleanup';
 
 /** Verification documents are deleted this many days after a decision (GDPR data minimisation). */
 export const VERIFICATION_RETENTION_DAYS = 30;
@@ -19,8 +21,12 @@ let running = false;
 export async function runMaintenance() {
   if (running) return;
   running = true;
+  // Last run, duration and failures appear in TOGETHER ADMIN → Platform Control.
+  const startedAt = Date.now();
+  let failure: unknown = null;
   try {
     await cleanupRateLimits();
+    await drainFirebaseDeletions();
     await asSystem(async (tx) => {
       await tx`delete from public.sessions where expires_at < now()`;
       await tx`delete from public.invites where created_at < now() - interval '90 days'`;
@@ -42,6 +48,11 @@ export async function runMaintenance() {
       await tx`delete from public.post_views where viewed_at < now() - interval '90 days'`;
       await tx`delete from public.notifications where created_at < now() - interval '180 days'`;
       await tx`delete from public.friend_search_actions where created_at < now() - interval '30 days'`;
+      // Trust & Safety and AI retention: contact-filter decisions keep no message text and go after 90 days
+      // (disputed ones once reviewed); AI conversations untouched for 180 days are deleted; restrictions end.
+      await tx`delete from public.contact_filter_events where created_at < now() - interval '90 days' and (disputed_at is null or outcome is not null)`;
+      await tx`delete from public.ai_conversations where updated_at < now() - interval '180 days'`;
+      await tx`update public.safety_actions set status = 'lifted' where status = 'active' and kind = 'restriction' and ends_at is not null and ends_at < now()`;
       // Earlier versions of edited messages are kept for moderators for 30 days, longer only while a report is open.
       await tx`
         delete from public.message_edits e where e.created_at < now() - interval '30 days'
@@ -55,14 +66,19 @@ export async function runMaintenance() {
     await purgeVerificationDocuments();
     // "Starts tomorrow" / "starts in an hour" for people going to an event.
     // Its own transaction: a problem here never undoes the housekeeping above.
+    const remindersAt = Date.now();
     try {
       await asSystem((tx) => sendEventReminders(tx));
+      await recordJobRun("event_reminders", remindersAt, null);
     } catch (e) {
       console.error("[maintenance] event reminders failed:", e);
+      await recordJobRun("event_reminders", remindersAt, e);
     }
   } catch (e) {
+    failure = e;
     console.error("[maintenance]", e);
   } finally {
+    await recordJobRun("maintenance", startedAt, failure);
     running = false;
   }
 }

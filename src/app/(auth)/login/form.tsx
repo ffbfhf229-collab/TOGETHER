@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { AuthFrame } from "@/components/auth-frame";
 import { Button, Input, Notice } from "@/components/ui/core";
 import { api, ApiError } from "@/lib/client";
+import { PasskeyLoginButton } from "@/components/passkeys";
 
 export function LoginForm({ banned, reset, next = "/home" }: { banned: boolean; reset: boolean; next?: string }) {
   const router = useRouter();
@@ -35,7 +36,7 @@ export function LoginForm({ banned, reset, next = "/home" }: { banned: boolean; 
       {banned && <Notice tone="danger" className="mb-5">This account was closed for violating our Community Guidelines.</Notice>}
       {reset && <Notice tone="success" className="mb-5">Your password was changed. Sign in with the new one.</Notice>}
       <form onSubmit={submit} className="space-y-4">
-        <Input label="E-mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail />} placeholder="you@example.com" />
+        <Input label="E-mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         <Input
           label="Password"
           type={show ? "text" : "password"}
@@ -43,7 +44,6 @@ export function LoginForm({ banned, reset, next = "/home" }: { banned: boolean; 
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          leading={<Lock />}
           trailing={
             <button type="button" onClick={() => setShow((s) => !s)} className="flex size-9 items-center justify-center rounded-[10px] text-fg-3 transition-colors hover:text-fg" aria-label={show ? "Hide password" : "Show password"}>
               {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
@@ -56,7 +56,10 @@ export function LoginForm({ banned, reset, next = "/home" }: { banned: boolean; 
         {error && <Notice tone="danger">{error}</Notice>}
         <Button type="submit" size="lg" block loading={busy}>Sign in</Button>
       </form>
-      <p className="mt-8 border-t border-line pt-6 text-center text-callout text-fg-2">
+      <div className="mt-4">
+        <PasskeyLoginButton onDone={() => { router.replace(next); router.refresh(); }} />
+      </div>
+      <p className="mt-8 text-callout text-fg-2">
         New to TOGETHER? <Link href="/signup" className="font-semibold text-accent hover:underline">Create an account</Link>
       </p>
     </AuthFrame>

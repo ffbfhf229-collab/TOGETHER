@@ -22,7 +22,9 @@ if (target === "mac" && process.platform !== "darwin") {
   process.exit(1);
 }
 
-const appUrl = validateAppUrl(process.env.TOGETHER_APP_URL, { qa });
+const configure = process.argv.includes('--configure');
+if (configure && qa) throw new Error('Choose a release connection-setup build OR a QA build.');
+const appUrl = configure ? null : validateAppUrl(process.env.TOGETHER_APP_URL, { qa });
 if (target === "linux" && process.platform !== "linux") throw new Error("Build Linux packages on Linux.");
 if (target === "win" && process.platform !== "win32") throw new Error("Build Windows packages on Windows.");
 // Only a real address enables updates ("" must stay null, not become "/").
@@ -32,9 +34,9 @@ if (updateUrl && !/^https:\/\//.test(updateUrl)) {
   console.error(`TOGETHER_UPDATE_URL must be an https address (got ${updateUrl}).`);
   process.exit(1);
 }
-const u = new URL(appUrl);
-const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-if (u.protocol !== "https:" && !local) {
+const u = appUrl ? new URL(appUrl) : null;
+const local = u && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+if (u && u.protocol !== "https:" && !local) {
   console.error(`TOGETHER_APP_URL must be https (got ${appUrl}).`);
   process.exit(1);
 }
@@ -42,14 +44,14 @@ if (qa) console.warn(`! This build opens ${appUrl}: fine for testing on this com
 if (!updateUrl) console.warn("! TOGETHER_UPDATE_URL is not set: this build won't update itself (\"Check for updates\" will say so).");
 if (!process.env.CSC_LINK) console.warn("! No code-signing certificate (CSC_LINK): Windows SmartScreen will warn about an unknown publisher.");
 
-fs.writeFileSync(path.join(DESKTOP, "app-config.json"), JSON.stringify({ appUrl, updateUrl, qa, builtAt: new Date().toISOString() }, null, 2));
+fs.writeFileSync(path.join(DESKTOP, "app-config.json"), JSON.stringify({ appUrl, updateUrl, qa, configure, builtAt: new Date().toISOString() }, null, 2));
 
 const config = {
   appId: "app.together.desktop",
   productName: "TOGETHER",
   copyright: "TOGETHER",
   directories: { output: "dist", buildResources: "build" },
-  files: ["main.cjs", "preload.cjs", "config.cjs", "app-config.json", "splash.html", "offline.html", "offline.js", "build/icon.png", "package.json"],
+  files: ["main.cjs", "preload.cjs", "config.cjs", "connection.cjs", "connect.html", "connect.css", "connect.js", "app-config.json", "splash.html", "offline.html", "offline.js", "build/icon.png", "package.json"],
   asar: true,
   // Electron fuses, flipped in the packaged executable:
   //   • cookies (the sign-in session) are encrypted with the OS key store (DPAPI / Keychain)
@@ -69,14 +71,15 @@ const config = {
     legalTrademarks: "TOGETHER",
   },
   nsis: {
-    oneClick: true,
+    oneClick: false,
+    allowToChangeInstallationDirectory: true,
     perMachine: false,
-    createDesktopShortcut: "always",
+    createDesktopShortcut: true,
     createStartMenuShortcut: true,
     shortcutName: "TOGETHER",
     runAfterFinish: false,
     deleteAppDataOnUninstall: false,
-    artifactName: "TOGETHER-Windows-x64.${ext}",
+    artifactName: "TOGETHER-Setup.${ext}",
   },
   mac: {
     target: [{ target: "dmg", arch: [process.env.TOGETHER_ARCH || process.arch] }],
@@ -96,7 +99,9 @@ const config = {
 };
 
 (async () => {
-  if (!qa) await probeBackend(appUrl);
+  // Always package the current brand, including splash/offline artwork.
+  require("node:child_process").execFileSync(process.execPath, [path.join(DESKTOP, "..", "scripts", "gen-icons.mjs")], { cwd: path.join(DESKTOP, ".."), stdio: "inherit", windowsHide: true });
+  if (!qa && appUrl) await probeBackend(appUrl);
   const builder = require("electron-builder");
   const platform = target === "mac" ? builder.Platform.MAC : target === "linux" ? builder.Platform.LINUX : builder.Platform.WINDOWS;
   if (path.dirname(OUT) !== DESKTOP || path.basename(OUT) !== "dist") throw new Error("Unsafe output path");
@@ -114,7 +119,7 @@ const config = {
     return { file, size: buffer.length, sha256: crypto.createHash("sha256").update(buffer).digest("hex") };
   });
   if (!assets.length) throw new Error("The build produced no installer");
-  fs.writeFileSync(path.join(OUT, "build-info.json"), JSON.stringify({ version: pkg.version, appUrl, qa,
+  fs.writeFileSync(path.join(OUT, "build-info.json"), JSON.stringify({ version: pkg.version, appUrl, qa, configure,
     platform: process.platform, arch: process.env.TOGETHER_ARCH || process.arch, builtAt: new Date().toISOString(),
     startupTested: false, assets }, null, 2));
   console.log(`Built ${assets.length} package(s) in ${OUT}; no website files or releases published.`);

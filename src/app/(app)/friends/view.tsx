@@ -9,7 +9,6 @@ import {
   Check, ChevronRight, EyeOff, Globe2, Languages, LocateFixed, MapPin, MessageCircle, MoreHorizontal, RefreshCw, Search, SlidersHorizontal, UserMinus, UserRoundSearch, Users, X, HeartHandshake, UserRound,
 } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
-import { HeroBand } from "@/components/motion";
 import { Avatar, Badge, Button, Card, Empty, ErrorState, Input, InterestPill, Notice, PlanBadge, Select, Skeleton, Switch, Tabs } from "@/components/ui/core";
 import { Confirm, Menu, Modal } from "@/components/ui/overlay";
 import { CountrySelect, InterestPicker, LanguagePicker } from "@/components/pickers";
@@ -33,18 +32,8 @@ export function FriendsView({ initialTab }: { initialTab: Tab }) {
   const { badges } = useBadges();
   return (
     <>
-      <PageHeader title="Friends" subtitle="Meet people who share your interests" bell />
-      <PageBody width={tab === "planet" ? "xl" : "md"}>
-        <HeroBand
-          compact
-          className="mb-6"
-          image="/landing/gaming_squad_pc.webp"
-          alt="A group of friends cheering around a gaming PC"
-          eyebrow="Friends"
-          title="Good friends, real ones."
-          accent="Start with what you share."
-          text="Suggestions come from shared interests, your city and mutual friends. Invisible mode and your privacy settings decide who can find you."
-        />
+      <PageHeader width="lg" title="Friends" subtitle="Suggestions come from shared interests, your city and mutual friends. You decide who can find you." bell />
+      <PageBody width="lg">
         <Tabs
           value={tab}
           onChange={setTab}
@@ -89,10 +78,10 @@ function Discover() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={() => setOpen(true)}>
-          <SlidersHorizontal className="size-4" /> Filters {active > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] leading-[18px] text-white">{active}</span>}
+          <SlidersHorizontal className="size-4" /> Filters {active > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] leading-[18px] text-on-accent">{active}</span>}
         </Button>
         {active > 0 && <Button variant="ghost" size="sm" onClick={() => setFilters({ gender: "any" })}>Clear</Button>}
-        <div className="ml-auto flex items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-2">
+        <div className="ml-auto flex items-center gap-3">
           <EyeOff className="size-4 text-fg-3" />
           <span className="text-callout font-medium">Invisible</span>
           <Switch
@@ -113,7 +102,7 @@ function Discover() {
       {invisible && <Notice icon={<EyeOff />}>You&apos;re invisible: others can&apos;t find you here, but you can still browse and send requests.</Notice>}
 
       {isLoading ? (
-        <Card className="mx-auto max-w-md space-y-4 p-6"><Skeleton className="mx-auto size-28 rounded-full" /><Skeleton className="mx-auto h-6 w-40" /><Skeleton className="h-20" /></Card>
+        <Card className="mx-auto max-w-md space-y-4"><Skeleton className="mx-auto size-28 rounded-full" /><Skeleton className="mx-auto h-6 w-40" /><Skeleton className="h-20" /></Card>
       ) : error ? (
         <ErrorState error={error} retry={() => mutate()} />
       ) : data ? (
@@ -175,17 +164,36 @@ function Stack({ items, onReload, onFilters }: { items: FriendCard[]; onReload: 
   }
   return (
     <div className="mx-auto max-w-md">
+      <div className="mb-4 flex items-center justify-center gap-3">
+        <span aria-hidden className="relative grid size-9 place-items-center">
+          <span className="absolute inset-0 rounded-full border border-accent/40 animate-[ping-ring_2.4s_ease-out_infinite]" />
+          <span className="absolute inset-1 rounded-full border border-dashed border-accent/50 animate-[orbit_9s_linear_infinite]" />
+          <span className="size-3 rounded-full bg-accent-grad glow-accent" />
+        </span>
+        <p className="text-callout font-semibold text-fg-2">{items.length} {items.length === 1 ? "suggestion" : "suggestions"} for you</p>
+      </div>
       <div className="relative">
+        {items.length - i > 1 && <div aria-hidden className="frame absolute inset-x-5 -bottom-2 top-4 mt-0 opacity-60" />}
+        {items.length - i > 2 && <div aria-hidden className="frame absolute inset-x-10 -bottom-4 top-8 mt-0 opacity-30" />}
         <AnimatePresence mode="popLayout" custom={dir}>
           <SwipeCard key={card.id} card={card} dir={dir} onSkip={skip} onAccept={accept} />
         </AnimatePresence>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-3">
-        <Button variant="secondary" size="lg" onClick={skip} aria-label="Skip"><X className="size-5" /> Skip</Button>
-        <Button variant="outline" size="lg" onClick={() => next(1)} aria-label="Next"><ChevronRight className="size-5" /> Next</Button>
-        <Button size="lg" onClick={accept} loading={busy} aria-label="Accept and send a friend request"><Check className="size-5" /> Accept</Button>
+      <div className="mt-6 flex items-end justify-center gap-6">
+        <div className="flex flex-col items-center gap-1.5">
+          <Button variant="secondary" onClick={skip} aria-label="Skip" className="size-16 rounded-full p-0 text-danger shadow-[var(--shadow-card)] hover:ring-2 hover:ring-danger/30"><X className="size-7" /></Button>
+          <span aria-hidden className="text-micro font-semibold text-fg-3">Skip</span>
+        </div>
+        <div className="flex flex-col items-center gap-1.5">
+          <Button variant="outline" onClick={() => next(1)} aria-label="Next" className="size-12 rounded-full p-0"><ChevronRight className="size-5" /></Button>
+          <span aria-hidden className="text-micro font-semibold text-fg-3">Later</span>
+        </div>
+        <div className="flex flex-col items-center gap-1.5">
+          <Button variant="accent" onClick={accept} loading={busy} aria-label="Accept and send a friend request" className="size-16 rounded-full p-0"><Check className="size-7" /></Button>
+          <span aria-hidden className="text-micro font-semibold text-fg-3">Accept</span>
+        </div>
       </div>
-      <p className="mt-3 text-center text-micro text-fg-3">Accept sends a friend request · Skip hides them for 30 days · Next shows them again later · {i + 1} / {items.length}</p>
+      <p className="mt-3 text-center text-micro text-fg-3">Accept sends a friend request · Skip hides them for 30 days · Later shows them again another time · {i + 1} / {items.length}</p>
     </div>
   );
 }
@@ -212,14 +220,21 @@ function SwipeCard({ card, dir, onSkip, onAccept }: { card: FriendCard; dir: 1 |
       initial={{ opacity: 0, scale: 0.96, y: 12 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, x: dir * 320, rotate: dir * 12, transition: { duration: 0.28 } }}
-      className="cursor-grab touch-pan-y overflow-hidden rounded-[28px] border border-line bg-surface shadow-pop active:cursor-grabbing"
+      className="frame frame-hero relative z-10 mt-0 cursor-grab touch-pan-y overflow-hidden rounded-[30px] active:cursor-grabbing"
     >
-      <div className="relative h-28" style={{ background: tonalCover(hue) }}>
-        <motion.span style={{ opacity: yes }} className="absolute top-4 left-4 rounded-xl border-2 border-white px-3 py-1 text-sm font-semibold tracking-wide text-white uppercase">Accept</motion.span>
-        <motion.span style={{ opacity: no }} className="absolute top-4 right-4 rounded-xl border-2 border-white px-3 py-1 text-sm font-semibold tracking-wide text-white uppercase">Skip</motion.span>
+      <div className="relative h-32" style={{ background: tonalCover(hue) }}>
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[var(--bg)]/40" />
+        <motion.span style={{ opacity: yes }} className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-success/85 px-3.5 py-1.5 text-callout font-semibold text-white shadow-lg backdrop-blur-md"><Check className="size-4" /> Accept</motion.span>
+        <motion.span style={{ opacity: no }} className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3.5 py-1.5 text-callout font-semibold text-white shadow-lg backdrop-blur-md"><X className="size-4" /> Skip</motion.span>
       </div>
-      <div className="-mt-14 px-6 pb-6">
-        <Avatar src={card.avatarUrl} name={card.nickname} size={112} className="ring-4 ring-surface" />
+      <div className="relative -mt-14 px-6 pb-6">
+        <span className="relative inline-block">
+          <span aria-hidden className="absolute -inset-1 rounded-full border-2 border-accent/50 animate-[ping-ring_2.8s_ease-out_infinite]" />
+          <Avatar src={card.avatarUrl} name={card.nickname} size={112} className="relative ring-4 ring-[var(--bg)]" />
+          {card.sharedInterests.length > 0 && (
+            <span className="absolute -right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-accent-grad px-2 py-0.5 text-micro font-bold text-white glow-accent">{card.sharedInterests.length} in common</span>
+          )}
+        </span>
         <div className="mt-3 flex items-center gap-2">
           <h2 className="text-2xl font-semibold">{card.nickname}</h2>
           {card.age !== null && <span className="text-2xl font-medium text-fg-3">{card.age}</span>}
@@ -296,7 +311,7 @@ function FilterForm({ value, onApply }: { value: Filters; onApply: (f: Filters) 
         <CountrySelect value={f.countryCode ?? ""} onChange={(v) => set("countryCode", v || undefined)} allowEmpty="Any country" />
         <Input label="City" value={f.city ?? ""} onChange={(e) => set("city", e.target.value || undefined)} placeholder="Any city" />
       </div>
-      <div className="rounded-2xl border border-line p-4">
+      <div className="border-y border-line py-4">
         <div className="flex items-center justify-between gap-3">
           <p className="text-callout font-semibold">Distance</p>
           <span className="text-callout text-fg-2">{f.distanceKm ? `Within ${f.distanceKm} km` : "Any distance"}</span>
@@ -397,13 +412,13 @@ function Requests() {
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="mb-3 text-caption font-semibold tracking-wide text-fg-3 uppercase">Received · {incoming.length}</h2>
+        <h2 className="mb-3 text-callout font-semibold">Received · {incoming.length}</h2>
         {incoming.length === 0 ? (
-          <Card className="p-6 text-center text-callout text-fg-2">No new requests.</Card>
+          <Card className="text-callout text-fg-2">No new requests.</Card>
         ) : (
           <Card className="divide-y divide-line">
             {incoming.map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center gap-3 p-4">
+              <div key={r.id} className="flex flex-wrap items-center gap-3 py-4">
                 <Link href={`/u/${r.user.nickname}`}><Avatar src={r.user.avatarUrl} name={r.user.nickname} size={48} /></Link>
                 <div className="min-w-0 flex-1">
                   <Link href={`/u/${r.user.nickname}`} className="flex items-center gap-1.5 font-semibold hover:underline">{r.user.nickname}<PlanBadge plan={r.user.plan} /></Link>
@@ -420,13 +435,13 @@ function Requests() {
         )}
       </section>
       <section>
-        <h2 className="mb-3 text-caption font-semibold tracking-wide text-fg-3 uppercase">Sent · {outgoing.length}</h2>
+        <h2 className="mb-3 text-callout font-semibold">Sent · {outgoing.length}</h2>
         {outgoing.length === 0 ? (
-          <Card className="p-6 text-center text-callout text-fg-2">You have no pending requests.</Card>
+          <Card className="text-callout text-fg-2">You have no pending requests.</Card>
         ) : (
           <Card className="divide-y divide-line">
             {outgoing.map((r) => (
-              <div key={r.id} className="flex items-center gap-3 p-4">
+              <div key={r.id} className="flex items-center gap-3 py-4">
                 <Link href={`/u/${r.user.nickname}`}><Avatar src={r.user.avatarUrl} name={r.user.nickname} size={44} /></Link>
                 <div className="min-w-0 flex-1">
                   <Link href={`/u/${r.user.nickname}`} className="font-semibold hover:underline">{r.user.nickname}</Link>
@@ -463,13 +478,13 @@ function FriendList({ onDiscover }: { onDiscover: () => void }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-fg-3" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" className="h-11 w-full rounded-field border border-line bg-surface pr-4 pl-11 text-body outline-none focus:border-accent" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" className="h-11 w-full rounded-field border border-transparent bg-surface-2 pr-4 pl-11 text-body outline-none focus:border-accent" />
         </div>
         <Badge>{data.items.length} friends · {online} online</Badge>
       </div>
       <Card className="divide-y divide-line">
         {items.map((f) => (
-          <div key={f.id} className="flex items-center gap-3 p-3.5">
+          <div key={f.id} className="flex items-center gap-3 py-3.5">
             <Link href={`/u/${f.nickname}`} className="relative">
               <Avatar src={f.avatarUrl} name={f.nickname} size={46} />
               {f.online && <span className="absolute right-0 bottom-0 size-3.5 rounded-full border-2 border-surface bg-success" title="Online" />}

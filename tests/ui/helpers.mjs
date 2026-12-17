@@ -72,7 +72,7 @@ export async function signUpApi(context, baseURL, p, { onboard = true, verify = 
   }
   if (onboard) {
     r = await api(context, baseURL, "POST", "/api/onboarding", {
-      city: "Uitown", countryCode: "DE", languages: ["en", "de"], interests: ["football", "gaming", "music"], goals: ["find_team", "find_friends"],
+      city: "Bamberg", countryCode: "DE", languages: ["en", "de"], interests: ["football", "gaming", "music"], goals: ["find_team", "find_friends"],
     });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
   }

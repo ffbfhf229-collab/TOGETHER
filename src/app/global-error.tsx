@@ -18,20 +18,20 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <style>{`
           :root { color-scheme: light dark; }
           body { margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
-                 font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5f8; color: #0b0d12; }
-          main { max-width: 420px; padding: 40px 28px; text-align: center; }
-          h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.02em; }
-          p { margin: 0; line-height: 1.55; color: #4b5162; }
+                 font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f7f6fa; color: #15131c; }
+          main { max-width: 420px; padding: 40px 28px; }
+          h1 { font-size: 34px; line-height: 1.08; margin: 0 0 12px; letter-spacing: -0.035em; }
+          p { margin: 0; line-height: 1.55; color: #4a505a; }
           .ref { margin-top: 12px; font: 12px ui-monospace, monospace; color: #7a8091; }
-          .row { margin-top: 28px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-          button, a { font: 600 15px system-ui, sans-serif; height: 44px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer;
+          .row { margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; }
+          button, a { font: 600 15px system-ui, sans-serif; height: 44px; padding: 0 20px; border-radius: 10px; border: 0; cursor: pointer;
                       display: inline-flex; align-items: center; text-decoration: none; }
-          button { background: #2f7bff; color: #fff; }
+          button { background: #14161a; color: #fff; }
           a { background: rgba(0,0,0,0.06); color: inherit; }
-          button:focus-visible, a:focus-visible { outline: 3px solid #2f7bff; outline-offset: 2px; }
+          button:focus-visible, a:focus-visible { outline: 3px solid #5a14fb; outline-offset: 2px; }
           @media (prefers-color-scheme: dark) {
-            body { background: #05060a; color: #f3f4f7; }
-            p { color: #a3a8b8; }
+            body { background: #0c0b12; color: #f3f2f8; } button { background: #f3f2f8; color: #0c0b12; }
+            p { color: #b5bbc6; }
             a { background: rgba(255,255,255,0.1); }
           }
         `}</style>

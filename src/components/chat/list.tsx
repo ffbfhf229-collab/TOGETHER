@@ -13,6 +13,7 @@ import { timeAgo } from "@/lib/format";
 import type { ConversationItem } from "@/lib/types";
 import { NewGroupDialog } from "./new-group";
 import { HeaderSearchButton } from "../search";
+import { AdminShortcut } from "../shell";
 
 type SearchHit = { conversationId: string; messageId: string; title: string; snippet: string; senderNickname: string | null; createdAt: string };
 
@@ -54,8 +55,9 @@ export function ChatList({ activeId }: { activeId: string | null }) {
           </>
         ) : (
           <>
-            <h1 className="flex-1 font-display text-title-1 font-semibold">Messages</h1>
+            <h1 className="flex-1 font-display text-title-1 font-semibold text-gradient">Messages</h1>
             <HeaderSearchButton />
+            <AdminShortcut />
             <IconButton label="New group" onClick={() => setGroup(true)} className="bg-surface-2"><Plus className="size-5" /></IconButton>
           </>
         )}
@@ -63,7 +65,7 @@ export function ChatList({ activeId }: { activeId: string | null }) {
       <div className="px-4 pb-3">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-fg-3" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people, groups and messages" aria-label="Search chats and messages" className="h-10 w-full rounded-[12px] pr-4 pl-10 text-body border border-line bg-surface-2 shadow-[inset_0_1px_0_var(--highlight)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-fg-3 hover:border-line-strong focus:border-[color-mix(in_srgb,var(--accent)_70%,transparent)] focus:bg-surface focus:shadow-[0_0_0_3px_var(--accent-soft)]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people, groups and messages" aria-label="Search chats and messages" className="h-11 w-full rounded-full pr-4 pl-10 text-body border border-[var(--card-edge)] bg-[var(--field-fill)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-fg-3 hover:border-line-strong focus:border-[color-mix(in_srgb,var(--accent)_70%,transparent)] focus:bg-surface focus:shadow-[0_0_0_3px_var(--accent-soft)]" />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 scrollbar-thin">
@@ -96,7 +98,7 @@ export function ChatList({ activeId }: { activeId: string | null }) {
                 <span className="flex size-[50px] shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Archive className="size-5" /></span>
                 <span className="flex-1 text-body font-semibold">Archived</span>
                 <span className="text-caption text-fg-3">{archived.length}</span>
-                {archivedUnread > 0 && <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] leading-5 font-semibold text-white">{archivedUnread > 99 ? "99+" : archivedUnread}</span>}
+                {archivedUnread > 0 && <span className="min-w-5 rounded-full bg-accent-grad px-1.5 text-center text-[11px] leading-5 font-semibold text-on-accent glow-accent">{archivedUnread > 99 ? "99+" : archivedUnread}</span>}
               </button>
             )}
             {viewingArchive && !items.length && (
@@ -107,12 +109,12 @@ export function ChatList({ activeId }: { activeId: string | null }) {
                 <Link
                   href={`/chats/${c.id}`}
                   aria-current={activeId === c.id ? "page" : undefined}
-                  className={cn("flex items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors duration-150", activeId === c.id ? "bg-[color-mix(in_srgb,var(--fg)_7%,transparent)] shadow-[inset_0_0_0_1px_var(--line),inset_0_1px_0_var(--highlight)]" : "hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]")}
+                  className={cn("flex items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors duration-150", activeId === c.id ? "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_24%,transparent)]" : "hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]")}
                 >
                   {c.kind === "direct" || c.kind === "intro" ? (
                     <span className="relative">
                       <Avatar src={c.avatarUrl} name={c.title} size={50} />
-                      {c.kind === "intro" && <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-accent text-white"><Globe2 className="size-3" /></span>}
+                      {c.kind === "intro" && <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-accent text-on-accent"><Globe2 className="size-3" /></span>}
                     </span>
                   ) : (
                     <span className="flex size-[50px] shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Users className="size-6" /></span>
@@ -121,8 +123,8 @@ export function ChatList({ activeId }: { activeId: string | null }) {
                     <span className="flex items-center gap-1.5">
                       <span className={cn("truncate text-body", c.unread ? "font-semibold" : "font-medium")}>{c.title}</span>
                       {c.muted && <BellOff className="size-3.5 shrink-0 text-fg-3" aria-label="Muted" />}
-                      {c.kind === "intro" && <span className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold text-accent uppercase">{c.closed ? "Ended" : "Planet"}</span>}
-                      {term && c.archived && <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-[10px] font-semibold text-fg-3 uppercase">Archived</span>}
+                      {c.kind === "intro" && <span className="shrink-0 rounded-full bg-accent-soft px-1.5 text-micro font-semibold text-accent">{c.closed ? "Ended" : "Planet"}</span>}
+                      {term && c.archived && <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-[10px] font-semibold text-fg-3">Archived</span>}
                       {c.lastMessage && <span className="ml-auto shrink-0 text-micro text-fg-3">{timeAgo(c.lastMessage.createdAt)}</span>}
                     </span>
                     <span className="flex items-center gap-2">
@@ -134,7 +136,7 @@ export function ChatList({ activeId }: { activeId: string | null }) {
                             : c.kind === "group" ? `${c.memberCount} ${c.memberCount === 1 ? "member" : "members"}` : "No messages yet"}
                       </span>
                       {c.pinned && !c.unread && <Pin className="ml-auto size-3.5 shrink-0 rotate-45 text-fg-3" aria-label="Pinned" />}
-                      {c.unread > 0 && <span className="ml-auto min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center text-[11px] leading-5 font-semibold text-white">{c.unread > 99 ? "99+" : c.unread}</span>}
+                      {c.unread > 0 && <span className="ml-auto min-w-5 shrink-0 rounded-full bg-accent-grad px-1.5 text-center text-[11px] leading-5 font-semibold text-on-accent glow-accent">{c.unread > 99 ? "99+" : c.unread}</span>}
                     </span>
                   </span>
                 </Link>
@@ -158,9 +160,9 @@ export function ChatList({ activeId }: { activeId: string | null }) {
         )}
         {term.length >= 2 && hits.length > 0 && (
           <div className="mt-3 px-2.5">
-            <p className="text-overline-label mb-1">In messages</p>
+            <p className="section-label mb-1">In messages</p>
             {hits.map((h) => (
-              <Link key={h.messageId} href={`/chats/${h.conversationId}`} className={cn("block rounded-[12px] px-2.5 py-2 transition-colors duration-150", activeId === h.conversationId ? "bg-[color-mix(in_srgb,var(--fg)_7%,transparent)] shadow-[inset_0_0_0_1px_var(--line),inset_0_1px_0_var(--highlight)]" : "hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]")}>
+              <Link key={h.messageId} href={`/chats/${h.conversationId}`} className={cn("block rounded-[12px] px-2.5 py-2 transition-colors duration-150", activeId === h.conversationId ? "bg-[color-mix(in_srgb,var(--fg)_7%,transparent)]" : "hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]")}>
                 <span className="flex items-center gap-2 text-callout font-semibold"><span className="truncate">{h.title}</span><span className="ml-auto shrink-0 text-micro font-normal text-fg-3">{timeAgo(h.createdAt)}</span></span>
                 <span className="line-clamp-2 text-caption text-fg-2">{h.senderNickname ? <strong className="font-semibold">{h.senderNickname}: </strong> : null}{h.snippet}</span>
               </Link>

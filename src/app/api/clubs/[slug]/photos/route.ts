@@ -28,7 +28,7 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db }) => {
 });
 
 export const POST = handler({ auth: "member", body: clubPhotoSchema, limit: "upload" }, async ({ params, user, db, body }) => {
-  if (body.caption) await checkText(body.caption, { context: "post", accountCreatedAt: user.createdAt, field: "caption" });
+  if (body.caption) await checkText(body.caption, { context: "post", accountCreatedAt: user.createdAt, userId: user.id, field: "caption" });
   return db(async (tx) => {
     const [c] = await tx<ClubAccess[]>`select id, status, plan_active, app.club_role(id) as role from public.clubs where slug = ${params.slug}`;
     if (!c) throw notFound();

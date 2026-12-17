@@ -6,8 +6,8 @@ discovery, messaging, voice/video calls and activity planning into one shared pl
 **Release status:** v1.0.0 is being prepared. No production installer has been
 published yet. A shared, publicly reachable backend is still required. Local QA
 packages are not public releases and cannot connect other people to this computer.
-Backend setup now targets Render Free, Neon Free database/private storage and
-Brevo Free email, with no card or paid upgrades. See the [current deployment
+Backend setup targets Render Free, Neon Free PostgreSQL, Firebase Authentication
+Spark and Cloudinary Free private media, with no card or paid upgrades. See the [current deployment
 status](TOGETHER_ZERO_COST_LAUNCH_REPORT.md) and [setup guide](DEPLOY_RENDER.md).
 
 [Releases](https://github.com/ffbfhf229-collab/TOGETHER/releases) ·
@@ -86,7 +86,14 @@ Electron desktop clients · Android WebView client · installable PWA.
 
 Registration, profiles, interests, feed, posts, clubs, communities, messaging,
 discovery and configured subscriptions remain part of the existing application.
-Payments and real e-mail require their respective production configuration.
+The Shop sells profile cosmetics for Coins, a server-side ledger. Members earn
+Coins from Daily, Weekly, Special, Community and Limited-time quests, and from
+plan rewards that the owner sets (off until set). The Feedback Center takes bug
+reports and ideas and tracks each one from Received to Completed or Declined.
+The owner console (`together-admin`, packaged as `TOGETHER-ADMIN`) is a separate
+private app for moderation, the economy, feedback and audit logs.
+Firebase sends account verification and reset emails through the server. Payments
+and other email notifications require their respective configuration.
 
 ## Build and release safety
 

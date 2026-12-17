@@ -18,9 +18,9 @@ type FeedPage = { items: Post[]; nextOffset: number | null; before: string };
 export default function VideosPage() {
   const { badges } = useBadges();
   return (
-    <div className="relative h-dvh overflow-hidden bg-black lg:bg-bg">
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 lg:left-[264px]">
-        <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] lg:max-w-[min(520px,calc((100dvh-40px)*0.62))] lg:pt-5">
+    <div className="relative h-[var(--video)] overflow-hidden bg-black lg:bg-bg">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30">
+        <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] lg:max-w-[min(520px,calc((var(--video)-40px)*0.62))] lg:pt-5">
           <Link href="/home" aria-label="Feed" className="pointer-events-auto text-white lg:invisible"><LogoMark className="size-7" mono /></Link>
           <div className="pointer-events-auto"><FeedTabs tab="videos" dark /></div>
           <Link href="/notifications" aria-label="Notifications" className="pointer-events-auto relative flex size-9 items-center justify-center text-white drop-shadow lg:invisible">
@@ -98,7 +98,7 @@ function VideoFeed() {
   };
 
   return (
-    <div ref={scroller} className="snap-feed h-dvh overflow-y-auto scrollbar-none">
+    <div ref={scroller} className="snap-feed h-full overflow-y-auto scrollbar-none">
       {isLoading ? (
         <Frame><Spinner className="size-8 text-white/70" /></Frame>
       ) : error && !posts.length ? (
@@ -141,8 +141,8 @@ function VideoFeed() {
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <section className="snap-item flex h-dvh w-full items-center justify-center lg:py-5">
-      <div className="flex h-full w-full flex-col items-center justify-center bg-neutral-950 px-6 lg:w-[min(480px,calc((100dvh-40px)*0.62))] lg:rounded-[28px]">{children}</div>
+    <section className="snap-item flex h-full w-full items-center justify-center lg:py-5">
+      <div className="flex h-full w-full flex-col items-center justify-center bg-neutral-950 px-6 lg:w-[min(480px,calc((var(--video)-40px)*0.62))] lg:rounded-[28px]">{children}</div>
     </section>
   );
 }

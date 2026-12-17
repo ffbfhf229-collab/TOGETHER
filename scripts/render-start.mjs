@@ -18,22 +18,24 @@
 // the host's environment variables. Secrets are never printed.
 // ─────────────────────────────────────────────────────────────────────────────
 import path from "node:path";
+import { redactSecrets } from "../src/server/redact.mjs";
 import { pathToFileURL } from "node:url";
 import { APP_DIR, APP_ROLE, appDatabaseUrl } from "./lib/env.mjs";
 import { migrate, checkAppConnection } from "./lib/database.mjs";
-import { S3Storage, s3ConfigFromEnv } from "../src/server/s3.mjs";
 import releaseUrl from "./lib/release-url.cjs";
+import { CloudinaryStorage } from "../src/server/cloudinary.mjs";
+import { firebaseAuth } from "../src/server/firebase-provider.mjs";
 
 const env = process.env;
 const started = Date.now();
-const out = (mark, msg) => console.log(`[deploy] ${mark} ${msg}`);
+const out = (mark, msg) => console.log(redactSecrets(`[deploy] ${mark} ${msg}`));
 const ok = (msg) => out("✓", msg);
 const warn = (msg) => out("!", msg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function stop(title, lines = []) {
   out("✗", title);
-  for (const l of lines) console.log(`           ${l}`);
+  for (const l of lines) console.log(redactSecrets(`           ${l}`));
   console.log("[deploy]   See DEPLOY_RENDER.md → Troubleshooting.");
   process.exit(1);
 }
@@ -42,7 +44,6 @@ function stop(title, lines = []) {
 env.NODE_ENV = "production";
 env.NEXT_TELEMETRY_DISABLED = "1";
 if (!env.APP_URL && env.RENDER_EXTERNAL_URL) env.APP_URL = env.RENDER_EXTERNAL_URL;
-const onRender = env.RENDER === "true";
 
 const problems = [];
 const warnings = [];
@@ -87,47 +88,41 @@ const docKey = (env.DOCUMENT_ENCRYPTION_KEY || "").trim();
 const docKeyOk = /^[0-9a-f]{64}$/i.test(docKey) || (/^[A-Za-z0-9+/_-]{43}=?$/.test(docKey) && Buffer.from(docKey, "base64").length === 32);
 if (!docKeyOk) problems.push("DOCUMENT_ENCRYPTION_KEY must be 64 hex characters or 32 bytes in base64. Copy the existing key securely when migrating documents; never replace it for existing data.");
 
-// Uploads: the server's disk is temporary on Render (wiped on every deploy and restart).
-if ((env.STORAGE_DRIVER || "local") === "s3") {
-  const missing = [
-    ["S3_ENDPOINT", env.S3_ENDPOINT || env.AWS_ENDPOINT_URL_S3],
-    ["S3_BUCKET", env.S3_BUCKET],
-    ["S3_ACCESS_KEY_ID", env.S3_ACCESS_KEY_ID || env.AWS_ACCESS_KEY_ID],
-    ["S3_SECRET_ACCESS_KEY", env.S3_SECRET_ACCESS_KEY || env.AWS_SECRET_ACCESS_KEY],
-  ].filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length) problems.push(`STORAGE_DRIVER=s3 needs ${missing.join(", ")}.`);
-  try { releaseUrl.validateAppUrl(env.S3_ENDPOINT || env.AWS_ENDPOINT_URL_S3); }
-  catch { problems.push("S3_ENDPOINT must be a public HTTPS origin; local upload storage is not allowed on the public host."); }
-} else if (env.STORAGE_DRIVER && env.STORAGE_DRIVER !== "local") {
-  problems.push("STORAGE_DRIVER must be s3 or local.");
-} else {
-  problems.push("Uploads need persistent storage: set STORAGE_DRIVER=s3 and the S3_* values (DEPLOY_RENDER.md → Storage). The server's own disk is wiped on every deploy and restart.");
-}
-
-// E-mail
-const mailMode = env.MAIL_TRANSPORT === "outbox" ? "outbox" : env.SMTP_HOST ? "smtp" : env.GMAIL_USER && env.GMAIL_APP_PASSWORD ? "gmail" : "outbox";
-if (mailMode === "outbox") {
-  problems.push("E-mail delivery is required for public registration: set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/MAIL_FROM. The local outbox is not a public mail service.");
-} else if (onRender && (mailMode === "gmail" || ["25", "465", "587"].includes(String(env.SMTP_PORT || "587")))) {
-  problems.push(`E-mail uses a port Render Free blocks. Use a provider that accepts port 2525 (e.g. Brevo: SMTP_PORT=2525).`);
-}
-if (mailMode === "smtp") {
-  if (!env.SMTP_USER || !env.SMTP_PASS || !env.MAIL_FROM || /@(localhost|[^> ]+\.(test|invalid|example))\b/.test(env.MAIL_FROM)) problems.push("SMTP_USER, SMTP_PASS and an approved public MAIL_FROM sender are required.");
-  if (["localhost", "127.0.0.1", "::1"].includes(env.SMTP_HOST) || !env.SMTP_HOST.includes(".")) problems.push("SMTP_HOST must be a public mail provider.");
-  if (env.SMTP_REQUIRE_TLS === "false") problems.push("SMTP_REQUIRE_TLS must not be disabled on the public host.");
-}
+// Production auth and persistent media use the owner's selected providers.
+if (env.AUTH_PROVIDER !== "firebase") problems.push("AUTH_PROVIDER must be firebase on the public host.");
+if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_API_KEY) problems.push("FIREBASE_PROJECT_ID and FIREBASE_API_KEY are required server environment values.");
+if (env.FIREBASE_AUTH_EMULATOR_HOST) problems.push("Firebase emulator configuration is forbidden on the public host.");
+try {
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "");
+  if (account.project_id !== env.FIREBASE_PROJECT_ID || !account.private_key || !account.client_email) throw new Error();
+} catch { problems.push("FIREBASE_SERVICE_ACCOUNT_JSON must contain the private service account for FIREBASE_PROJECT_ID. Never put it in frontend code."); }
+if (env.STORAGE_DRIVER !== "cloudinary") problems.push("STORAGE_DRIVER must be cloudinary; temporary local uploads are forbidden.");
+if (!["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].every(key => env[key])) problems.push("Private Cloudinary environment credentials are required.");
+const mailMode = "Firebase Authentication";
+// General-purpose SMTP is not required: Firebase sends verification/reset mail.
+if (env.SMTP_HOST || env.GMAIL_USER) warnings.push("General mail settings are present but are not used for Firebase authentication. No extra mail provider is required.");
 
 // Payments
 const stripeKey = env.STRIPE_SECRET_KEY || "";
 if (/^(sk|rk)_live_/.test(stripeKey) && env.STRIPE_ALLOW_LIVE !== "1") {
   problems.push("STRIPE_SECRET_KEY is a LIVE key. This deployment is set up for test mode: use sk_test_… (or set STRIPE_ALLOW_LIVE=1 deliberately once you are ready to take real payments).");
 }
-const prices = ["STRIPE_PRICE_PLUS", "STRIPE_PRICE_MASTER", "STRIPE_PRICE_CLUB"];
-if (stripeKey && prices.every((k) => env[k])) {
-  if (!env.STRIPE_WEBHOOK_SECRET) warnings.push("STRIPE_WEBHOOK_SECRET is empty: payments are not confirmed automatically and /api/stripe/webhook answers 503.");
-} else if (stripeKey || prices.some((k) => env[k])) {
-  warnings.push(`Stripe is only partly configured (needs STRIPE_SECRET_KEY and ${prices.join(", ")}): paid plans show as unavailable.`);
+// FREE needs none of this. A paid plan goes on sale only with the key, the webhook
+// secret, its Product id and at least one Price id (checked again in Stripe at runtime).
+const paidPlans = {
+  "TOGETHER PREMIUM": ["STRIPE_PRODUCT_PREMIUM", ["STRIPE_PRICE_PREMIUM_MONTHLY", "STRIPE_PRICE_PREMIUM_YEARLY"]],
+  "TOGETHER CLUB": ["STRIPE_PRODUCT_CLUB", ["STRIPE_PRICE_CLUB_MONTHLY", "STRIPE_PRICE_CLUB_YEARLY", "STRIPE_PRICE_CLUB"]],
+};
+const anyStripeId = Object.values(paidPlans).some(([product, prices]) => env[product] || prices.some((k) => env[k]));
+if (stripeKey && !env.STRIPE_WEBHOOK_SECRET) {
+  warnings.push("STRIPE_WEBHOOK_SECRET is empty: /api/stripe/webhook answers 503 and no paid plan is sold (everyone stays on FREE).");
 }
+for (const [name, [product, prices]] of Object.entries(paidPlans)) {
+  const hasPrice = prices.some((k) => env[k]);
+  if (stripeKey && env[product] && hasPrice) continue;
+  if (stripeKey || anyStripeId) warnings.push(`${name} is not on sale: needs STRIPE_SECRET_KEY, ${product} and ${prices[0]}.`);
+}
+if (!stripeKey && !anyStripeId) warnings.push("Stripe is not configured: FREE only, paid plans show as not on sale yet.");
 
 if (!env.OPERATOR_NAME || !env.OPERATOR_ADDRESS || !env.OPERATOR_EMAIL) {
   warnings.push("OPERATOR_NAME / OPERATOR_ADDRESS / OPERATOR_EMAIL are empty: the legal notice and privacy policy show placeholders.");
@@ -155,7 +150,7 @@ async function withRetry(what, fn, tries = 5) {
 }
 
 try {
-  const applied = await withRetry("Database", () => migrate(env, { log: (m) => console.log(`[deploy]   ${m}`) }));
+  const applied = await withRetry("Database", () => migrate(env, { log: (m) => console.log(redactSecrets(`[deploy]   ${m}`)) }));
   ok(applied.length ? `${applied.length} migration(s) applied on ${adminHost}` : `Database schema is up to date (${adminHost})`);
 } catch (e) {
   stop(`Database migration failed: ${e?.message ?? e}`, [
@@ -177,35 +172,18 @@ try {
   stop(`The app cannot connect to the database: ${e?.message ?? e}`, [`Check DB_APP_PASSWORD; the role ${APP_ROLE} gets it during the migration step.`]);
 }
 
-// ── 3b · Upload storage ─────────────────────────────────────────────────────
-if (env.STORAGE_DRIVER === "s3") {
-  const cfg = s3ConfigFromEnv(env);
-  try {
-    await new S3Storage(cfg).selfTest();
-    ok(`Upload storage works (bucket "${cfg.bucket}" at ${new URL(cfg.endpoint).host}: write, read, byte range, delete)`);
-  } catch (e) {
-    stop(`Upload storage check failed: ${e?.message ?? e}`, [
-      "Check S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY,",
-      "and that the bucket exists and the key may read, write and delete objects in it.",
-    ]);
-  }
-}
-
-// Verify the same SMTP credentials and TLS policy used by the app. No mail is sent.
+// ── 3b · Real provider checks (no verification email is sent here) ───────────
 try {
-  const { default: nodemailer } = await import("nodemailer");
-  const gmail = mailMode === "gmail";
-  const port = gmail ? 465 : Number(env.SMTP_PORT || 587);
-  const transport = nodemailer.createTransport({
-    host: gmail ? "smtp.gmail.com" : env.SMTP_HOST, port, secure: port === 465,
-    requireTLS: port !== 465,
-    auth: { user: gmail ? env.GMAIL_USER : env.SMTP_USER, pass: gmail ? env.GMAIL_APP_PASSWORD.replace(/\s+/g, "") : env.SMTP_PASS },
-    connectionTimeout: 15_000, greetingTimeout: 10_000, socketTimeout: 20_000,
-  });
-  try { await transport.verify(); } finally { transport.close(); }
-  ok("E-mail provider connection and login verified (no e-mail sent; sender approval and actual delivery still need testing)");
-} catch (e) {
-  stop(`E-mail provider check failed (code ${e?.code || "unknown"}).`, ["Check the SMTP credentials, sender approval and network port. No password or verification code was logged."]);
+  await new CloudinaryStorage().selfTest();
+  ok("Private Cloudinary upload/read/HEAD/range/delete and anonymous-access denial verified");
+} catch {
+  stop("Cloudinary private storage check failed.", ["Check the private credentials, account limits and authenticated raw asset support. No provider credential or signed delivery URL was logged."]);
+}
+try {
+  await firebaseAuth().listUsers(1);
+  ok("Firebase Authentication Admin access verified (email/password provider and actual email delivery still need testing)");
+} catch {
+  stop("Firebase Authentication provider check failed.", ["Check project ID, service account permissions and authentication setup. No private key was logged."]);
 }
 
 if (process.argv.includes("--check")) {

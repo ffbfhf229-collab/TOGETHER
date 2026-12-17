@@ -1,6 +1,6 @@
 import "server-only";
 import type { Tx } from "./db";
-import { PLANS, type Plan } from "@/lib/constants";
+import { planInfo, type Plan } from "@/lib/constants";
 
 /**
  * Creator dashboard: numbers about what the member runs and posts.
@@ -207,9 +207,9 @@ export async function creatorDashboard(tx: Tx, userId: string): Promise<Dashboar
      order by f.at desc
      limit 12`;
 
-  const plan = PLANS[planId];
+  const plan = planInfo(planId);
   return {
-    plan: { id: planId, name: plan.name, priceCents: plan.priceCents, postsPerWeek: plan.postsPerWeek, postsThisWeek: me?.posts_week ?? 0 },
+    plan: { id: planId, name: plan.name, priceCents: plan.monthlyCents ?? 0, postsPerWeek: plan.entitlements.postsPerWeek, postsThisWeek: me?.posts_week ?? 0 },
     totals: {
       members: groups.reduce((n, g) => n + g.members, 0),
       newMembers30: totals?.new30 ?? 0,

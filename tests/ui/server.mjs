@@ -7,12 +7,25 @@ import path from "node:path";
 import { loadEnv, APP_DIR, dataDir } from "../../scripts/lib/env.mjs";
 import { startEmbeddedPostgres, migrate } from "../../scripts/lib/database.mjs";
 
-const PORT = Number(process.env.UI_PORT ?? 3198);
+const portArg = process.argv.indexOf("--port");
+const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : (process.env.UI_PORT ?? 3198));
 const BASE = `http://127.0.0.1:${PORT}`;
+// --db NAME runs against a separate database, so trying things out never touches real members.
+const dbArg = process.argv.indexOf("--db");
+const DB = dbArg > 0 ? process.argv[dbArg + 1] : null;
 
 if (!loadEnv()) {
   console.error("Run START_TOGETHER.bat (or npm run together) once first, so 04_APP/.env.local exists.");
   process.exit(1);
+}
+if (DB) {
+  if (!/^together_[a-z_]+$/.test(DB) || process.env.DATABASE_MODE === "external") {
+    console.error("--db needs the embedded database and a name like together_preview.");
+    process.exit(1);
+  }
+  const url = new URL(process.env.DATABASE_URL);
+  url.pathname = `/${DB}`;
+  Object.assign(process.env, { DB_NAME: DB, DATABASE_URL: url.href, STORAGE_DRIVER: "local", CLOUDINARY_URL: "", CLOUDINARY_CLOUD_NAME: "" });
 }
 const db = await startEmbeddedPostgres(process.env);
 await migrate(process.env, { log: () => {} });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { Camera, Check, ImagePlus, Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -8,7 +8,7 @@ import { uploadFile, type Uploaded } from "@/lib/client";
 import { COUNTRIES, LANGUAGES, languageName } from "@/lib/geo";
 import { UPLOAD_LIMITS } from "@/lib/constants";
 import type { Interest } from "@/lib/types";
-import { Avatar, Chip, InterestPill, Select, Skeleton } from "./ui/core";
+import { Avatar, Chip, Field, InterestPill, Select, Skeleton, fieldBase } from "./ui/core";
 import { useToast } from "./ui/toast";
 
 export function useInterests() {
@@ -47,13 +47,13 @@ export function LanguagePicker({ value, onChange, max = 10 }: { value: string[];
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search languages"
-          className="h-11 w-full rounded-field border border-line bg-surface-2/60 pr-4 pl-11 text-body outline-none focus:border-accent"
+          className="h-11 w-full rounded-field border border-transparent bg-surface-2 pr-4 pl-11 text-body outline-none focus:border-accent"
         />
       </div>
       <div className="flex flex-wrap gap-2">
         {list.map((l) => (
           <Chip key={l.code} selected={value.includes(l.code)} onClick={() => toggle(l.code)}>
-            {value.includes(l.code) && <Check className="size-4 text-accent" />}
+            {value.includes(l.code) && <Check className="size-4" />}
             {l.name}
           </Chip>
         ))}
@@ -124,10 +124,10 @@ export function AvatarUpload({ name, url, onUploaded, purpose = "avatar", size =
     <button type="button" onClick={() => input.current?.click()} className="group relative shrink-0 rounded-full" aria-label="Upload picture">
       <Avatar src={url} name={name || "?"} size={size} />
       <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition group-hover:opacity-100">
-        {busy ? <Loader2 className="size-6 animate-spin" /> : <Camera className="size-6" />}
+        {busy ? <Loader2 className="size-6 icon-loading" /> : <Camera className="size-6" />}
       </span>
-      <span className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-surface bg-accent text-white">
-        {busy ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
+      <span className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-surface bg-accent text-on-accent">
+        {busy ? <Loader2 className="size-4 icon-loading" /> : <Camera className="size-4" />}
       </span>
       <input
         ref={input}
@@ -158,7 +158,7 @@ export function ImageDrop({ purpose, url, onUploaded, onClear, label = "Add imag
         <img src={url} alt="" className="absolute inset-0 size-full object-cover" />
       ) : null}
       <button type="button" onClick={() => input.current?.click()} className={cn("absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm font-semibold text-fg-2 transition", url ? "bg-black/0 text-transparent hover:bg-black/40 hover:text-white" : "hover:bg-surface-2")}>
-        {progress !== null ? <Loader2 className="size-6 animate-spin" /> : <ImagePlus className="size-6" />}
+        {progress !== null ? <Loader2 className="size-6 icon-loading" /> : <ImagePlus className="size-6" />}
         {progress !== null ? `${Math.round(progress * 100)}%` : url ? "Change" : label}
       </button>
       {url && onClear && (
@@ -197,7 +197,7 @@ export function DocumentUpload({ label, hint, value, onUploaded }: { label: stri
         className={cn("flex w-full items-center gap-3 rounded-field border px-4 py-3 text-left transition", value ? "border-success/40 bg-success-soft" : "border-dashed border-line-strong bg-surface-2/60 hover:bg-surface-2")}
       >
         <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", value ? "bg-success text-white" : "bg-surface-3 text-fg-2")}>
-          {progress !== null ? <Loader2 className="size-5 animate-spin" /> : value ? <Check className="size-5" /> : <ImagePlus className="size-5" />}
+          {progress !== null ? <Loader2 className="size-5 icon-loading" /> : value ? <Check className="size-5" /> : <ImagePlus className="size-5" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body font-medium">{value ? value.name : progress !== null ? `Uploading ${Math.round(progress * 100)}%` : "Choose a photo or PDF"}</span>
@@ -218,6 +218,96 @@ export function DocumentUpload({ label, hint, value, onUploaded }: { label: stri
           }
         }}
       />
+    </div>
+  );
+}
+
+export type CityValue = { id: number | null; name: string };
+type CityOption = { id: number; name: string; region: string | null };
+
+/**
+ * City search for one country, backed by the GeoNames list on the server. Only a city
+ * picked from the list counts: typing alone never creates a place.
+ */
+export function CityPicker({ countryCode, value, onChange, label = "City", error, hint }: { countryCode: string; value: CityValue; onChange: (v: CityValue) => void; label?: string; error?: string; hint?: string }) {
+  const [q, setQ] = useState(value.name);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [debounced, setDebounced] = useState(q);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listId = `city-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const { data, isLoading } = useSWR<{ available: boolean; items: CityOption[]; attribution: string }>(
+    countryCode && open ? `/api/places/cities?country=${countryCode}&q=${encodeURIComponent(debounced)}` : null,
+    { revalidateOnFocus: false, keepPreviousData: true },
+  );
+  const items = data?.items ?? [];
+  const type = (text: string) => {
+    setQ(text);
+    setOpen(true);
+    setActive(0);
+    if (value.id !== null || value.name) onChange({ id: null, name: "" });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setDebounced(text), 200);
+  };
+  const choose = (c: CityOption) => {
+    onChange({ id: c.id, name: c.name });
+    setQ(c.name);
+    setOpen(false);
+  };
+  const shown = value.id !== null && !open ? value.name : q;
+  return (
+    <div className="relative">
+      <Field label={label} hint={!countryCode ? "Choose a country first" : hint} error={error} id={`${listId}-input`}>
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-fg-3 [&_svg]:size-[18px]">{value.id !== null ? <Check className="text-accent" /> : <Search />}</span>
+          <input
+            id={`${listId}-input`}
+            role="combobox"
+            aria-expanded={open && items.length > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-invalid={!!error}
+            aria-activedescendant={open && items[active] ? `${listId}-${items[active].id}` : undefined}
+            autoComplete="off"
+            disabled={!countryCode}
+            className={cn(fieldBase, "h-11 pl-11")}
+            placeholder={countryCode ? "Search your city" : "Choose a country first"}
+            value={shown}
+            onFocus={() => { setOpen(true); setDebounced(q); }}
+            onBlur={() => setTimeout(() => setOpen(false), 120)}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, items.length - 1)); }
+              else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+              else if (e.key === "Enter" && open && items[active]) { e.preventDefault(); choose(items[active]); }
+              else if (e.key === "Escape") setOpen(false);
+            }}
+          />
+          {isLoading && open && <Loader2 className="absolute right-3.5 top-3 size-[18px] animate-spin text-fg-3" aria-hidden />}
+        </div>
+      </Field>
+      {open && countryCode && (items.length > 0 || (data && !isLoading)) && (
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-1 shadow-xl">
+          {items.map((c, i) => (
+            <li
+              key={c.id}
+              id={`${listId}-${c.id}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); choose(c); }}
+              onMouseEnter={() => setActive(i)}
+              className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2", i === active && "bg-surface-3")}
+            >
+              <span className="min-w-0 flex-1 truncate text-body font-medium">{c.name}</span>
+              {c.region && <span className="shrink-0 truncate text-caption text-fg-3">{c.region}</span>}
+            </li>
+          ))}
+          {data && !items.length && (
+            <li className="px-3 py-3 text-callout text-fg-2">{data.available ? "No city with that name in this country. Try another spelling." : "The city list isn't loaded on this server yet."}</li>
+          )}
+          <li aria-hidden className="px-3 pb-1 pt-2 text-[11px] text-fg-3">{data?.attribution ?? "Place data © GeoNames"}</li>
+        </ul>
+      )}
     </div>
   );
 }

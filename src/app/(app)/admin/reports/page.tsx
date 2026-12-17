@@ -44,7 +44,7 @@ export default function AdminReports() {
       ) : (
         <div className="space-y-3">
           {items.map((r) => (
-            <Card key={r.id} className="p-4">
+            <Card key={r.id}>
               <div className="flex flex-wrap items-center gap-2">
                 {r.priority === 0 && <Badge tone="danger"><AlertTriangle className="size-3" />Urgent</Badge>}
                 <Badge tone="warning">{REPORT_REASONS[r.reason as keyof typeof REPORT_REASONS] ?? r.reason}</Badge>

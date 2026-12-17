@@ -12,11 +12,14 @@ import { useBadges, useUser } from "../providers";
 import { ReportDialog, type ReportTarget } from "../report";
 import { useUploader } from "../pickers";
 import { api, type Uploaded } from "@/lib/client";
+import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/cn";
 import { useTopicStream } from "@/lib/realtime";
 import { MESSAGE_EDIT_MINUTES, MESSAGE_REACTIONS } from "@/lib/constants";
 import type { Message, UserMini } from "@/lib/types";
 import { MicButton, VoicePlayer, VoiceRecorder } from "./voice";
+import { ReactionIcon } from "./reaction-icon";
+import { SafetyHold, safetyHoldFrom, type SafetyHoldState } from "./safety-hold";
 
 export type ConversationDetail = {
   id: string;
@@ -318,7 +321,7 @@ export function ChatThread({ conv, className }: { conv: ConversationDetail; clas
               const firstOfRun = newDay || !prev || prev.sender?.id !== m.sender?.id || prev.kind === "system" || !!m.replyTo || new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() > 5 * 60_000;
               return (
                 <Fragment key={m.id}>
-                  {newDay && <div className="my-4 flex justify-center"><span className="rounded-full bg-[color-mix(in_srgb,var(--surface-2)_80%,transparent)] px-2.5 py-0.5 text-micro font-semibold text-fg-3 shadow-[inset_0_0_0_1px_var(--line)]">{dayLabel(m.createdAt)}</span></div>}
+                  {newDay && <div className="my-4 flex justify-center"><span className="text-micro font-semibold text-fg-3">{dayLabel(m.createdAt)}</span></div>}
                   {m.kind === "system" ? (
                     <p className="mx-auto my-3 max-w-md text-center text-caption text-fg-3">{m.body}</p>
                   ) : m.kind === "call" ? (
@@ -427,7 +430,7 @@ function Bubble({
     <div
       ref={row}
       id={`msg-${m.id}`}
-      className={cn("group flex items-end gap-2 rounded-[14px] transition-colors duration-700", mine ? "flex-row-reverse" : "flex-row", first ? "mt-3" : "mt-0.5", flash && "bg-accent-soft")}
+      className={cn("bubble-in group flex items-end gap-2 rounded-[14px] transition-colors duration-700", mine ? "flex-row-reverse" : "flex-row", first ? "mt-3" : "mt-0.5", flash && "bg-accent-soft")}
     >
       <div className="w-8 shrink-0">
         {!mine && first && m.sender && (
@@ -437,9 +440,9 @@ function Bubble({
       <div className={cn("relative flex max-w-[78%] flex-col sm:max-w-[65%]", mine ? "items-end" : "items-start")}>
         {showName && m.sender && <span className="mb-1 ml-1 text-micro font-semibold text-fg-2">{m.sender.nickname}</span>}
         {gone ? (
-          <span className="rounded-[20px] border border-dashed border-line px-3.5 py-2 text-callout text-fg-3 italic">{m.status === "removed" ? "Removed by a moderator" : "Message deleted"}</span>
+          <span className="rounded-[20px] bg-surface-2/60 px-3.5 py-2 text-callout text-fg-3 italic">{m.status === "removed" ? "Removed by a moderator" : "Message deleted"}</span>
         ) : (
-          <div onClick={tap} className={cn("overflow-hidden rounded-[20px] text-body leading-relaxed", !first && (mine ? "rounded-tr-[6px]" : "rounded-tl-[6px]"), mine ? "bg-accent-gradient text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" : "bg-surface-2 text-fg shadow-[inset_0_0_0_1px_var(--line)]", m.kind === "image" && !m.replyTo && "bg-transparent shadow-none")}>
+          <div onClick={tap} className={cn("overflow-hidden rounded-[20px] text-body leading-relaxed", !first && (mine ? "rounded-tr-[6px]" : "rounded-tl-[6px]"), mine ? "bg-accent-grad text-on-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_6px_18px_-10px_var(--accent-fill)]" : "border border-[var(--card-edge)] text-fg shadow-[inset_0_1px_0_var(--card-hi)] [background:var(--card-sheen),var(--card-fill)]", m.kind === "image" && !m.replyTo && "bg-transparent shadow-none")}>
             {m.replyTo && (
               <button
                 type="button"
@@ -507,7 +510,7 @@ function Bubble({
                     pressed ? "border-accent/60 bg-accent-soft text-accent" : "border-line bg-surface text-fg-2 enabled:hover:bg-surface-2",
                   )}
                 >
-                  <span className="text-caption leading-none">{g.emoji}</span>
+                  <ReactionIcon reaction={g.emoji} className="size-3.5" />
                   {g.count > 1 && <span>{g.count}</span>}
                 </button>
               );
@@ -539,7 +542,7 @@ function Bubble({
                   }}
                   className={cn("flex size-9 items-center justify-center rounded-full text-[20px] transition hover:scale-110 hover:bg-[color-mix(in_srgb,var(--fg)_8%,transparent)] active:scale-95", myReaction === e && "bg-accent-soft")}
                 >
-                  {e}
+                  <ReactionIcon reaction={e} className="size-5" />
                 </button>
               ))}
             </motion.div>
@@ -616,6 +619,7 @@ function Composer({
   const [text, setText] = useState("");
   const [image, setImage] = useState<Uploaded | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hold, setHold] = useState<SafetyHoldState | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const lastTyping = useRef(0);
@@ -662,9 +666,12 @@ function Composer({
       setBusy(true);
       try {
         const r = await api<{ message: Message }>(`/api/messages/${editing.id}`, { method: "PATCH", body: { body } });
+        setHold(null);
         onEdited(r.message);
       } catch (e) {
-        toast.error(e);
+        const h = safetyHoldFrom(e, body);
+        if (h) setHold(h);
+        else toast.error(e);
       } finally {
         setBusy(false);
       }
@@ -673,14 +680,18 @@ function Composer({
     if (!body && !image) return;
     setBusy(true);
     try {
-      const r = await api<{ message: Message }>(`/api/conversations/${convId}/messages`, { body: { body, mediaId: image?.id, replyToId: replyTo?.id } });
+      const r = await api<{ message: Message; safetyNotice?: string | null }>(`/api/conversations/${convId}/messages`, { body: { body, mediaId: image?.id, replyToId: replyTo?.id } });
+      playSound("send");
       setText("");
       setImage(null);
       lastTyping.current = 0;
+      setHold(r.safetyNotice ? { tone: "notice", text: r.safetyNotice } : null);
       onSent(r.message);
       area.current?.focus();
     } catch (e) {
-      toast.error(e);
+      const h = safetyHoldFrom(e, body);
+      if (h) setHold(h);
+      else toast.error(e);
     } finally {
       setBusy(false);
     }
@@ -688,8 +699,9 @@ function Composer({
   const replyName = replyTo ? (replyTo.sender?.id === me.id ? "yourself" : (replyTo.sender?.nickname ?? "a message")) : "";
   return (
     <div className="border-t border-line bg-surface px-3 py-3 pb-[max(env(safe-area-inset-bottom),12px)] sm:px-6">
+      {hold && <SafetyHold key={hold.decisionId ?? hold.text} hold={hold} onClose={() => setHold(null)} />}
       {(replyTo || editing) && (
-        <div className="mb-2 flex items-center gap-3 rounded-[14px] bg-surface-2/70 py-2 pr-1.5 pl-3 shadow-[inset_0_0_0_1px_var(--line)]">
+        <div className="mb-2 flex items-center gap-3 rounded-[14px] bg-surface-2/70 py-2 pr-1.5 pl-3">
           {editing ? <Pencil className="size-4 shrink-0 text-accent" /> : <CornerUpLeft className="size-4 shrink-0 text-accent" />}
           <div className="min-w-0 flex-1 border-l-2 border-accent pl-2.5">
             <p className="text-micro font-semibold text-accent">{editing ? "Editing message" : `Replying to ${replyName}`}</p>
@@ -714,6 +726,7 @@ function Composer({
             onRecorded={async (media) => {
               try {
                 const r = await api<{ message: Message }>(`/api/conversations/${convId}/messages`, { body: { body: "", mediaId: media.id, replyToId: replyTo?.id } });
+                playSound("send");
                 onSent(r.message);
               } catch (e) {
                 toast.error(e);
@@ -727,7 +740,7 @@ function Composer({
       <div className="flex items-end gap-2">
         {!editing && (
           <button type="button" aria-label="Add photo" onClick={() => file.current?.click()} disabled={progress !== null} className="mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2">
-            {progress !== null ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
+            {progress !== null ? <Loader2 className="size-5 icon-loading" /> : <ImagePlus className="size-5" />}
           </button>
         )}
         <textarea
@@ -752,7 +765,7 @@ function Composer({
           maxLength={2000}
           placeholder={editing ? "Edit your message" : "Message"}
           aria-label={editing ? "Edit your message" : "Message"}
-          className="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] px-4 py-2.5 text-body leading-6 border border-line bg-surface-2 shadow-[inset_0_1px_0_var(--highlight)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-fg-3 hover:border-line-strong focus:border-[color-mix(in_srgb,var(--accent)_70%,transparent)] focus:bg-surface focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+          className="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] px-4 py-2.5 text-body leading-6 border border-[var(--card-edge)] bg-[var(--field-fill)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-fg-3 hover:border-line-strong focus:border-[color-mix(in_srgb,var(--accent)_70%,transparent)] focus:bg-surface focus:shadow-[0_0_0_3px_var(--accent-soft)]"
         />
         {editing ? (
           <button
@@ -760,9 +773,9 @@ function Composer({
             aria-label="Save edit"
             onClick={send}
             disabled={busy || !text.trim()}
-            className="mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-gradient text-white transition active:scale-90 disabled:opacity-40"
+            className="mb-0.5 flex size-10 shrink-0 animate-pop items-center justify-center rounded-full bg-accent-grad text-on-accent glow-accent transition hover:brightness-110 active:scale-90 disabled:opacity-40"
           >
-            {busy ? <Loader2 className="size-5 animate-spin" /> : <Check className="size-5" />}
+            {busy ? <Loader2 className="size-5 icon-loading" /> : <Check className="size-5" />}
           </button>
         ) : !text.trim() && !image && !busy ? (
           <MicButton onClick={() => setRecording(true)} />
@@ -772,9 +785,9 @@ function Composer({
             aria-label="Send"
             onClick={send}
             disabled={busy || (!text.trim() && !image)}
-            className="mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-gradient text-white transition active:scale-90 disabled:opacity-40"
+            className="mb-0.5 flex size-10 shrink-0 animate-pop items-center justify-center rounded-full bg-accent-grad text-on-accent glow-accent transition hover:brightness-110 active:scale-90 disabled:opacity-40"
           >
-            {busy ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-[18px]" />}
+            {busy ? <Loader2 className="size-5 icon-loading" /> : <Send className="size-[18px]" />}
           </button>
         )}
       </div>

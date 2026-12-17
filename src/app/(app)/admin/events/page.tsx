@@ -32,7 +32,7 @@ export default function AdminEvents() {
       {isLoading ? <Skeleton className="h-64 rounded-card" /> : error ? <ErrorState error={error} retry={() => mutate()} /> : !data?.items.length ? <Empty icon={<CalendarCheck2 />} title="Nothing to review" /> : (
         <div className="space-y-3">
           {data.items.map((e) => (
-            <Card key={e.id} className="p-4">
+            <Card key={e.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-semibold">{e.title}</p>
                 <Badge>{e.status}</Badge>
@@ -45,7 +45,7 @@ export default function AdminEvents() {
                 {e.club && <div className="rounded-xl bg-surface-2 p-3"><p className="text-micro text-fg-3">Club&apos;s verified address</p><p>{e.club.officialAddress}</p></div>}
               </div>
               <div className="mt-3 flex flex-wrap justify-end gap-2">
-                {e.venueStatus === "pending" && e.club && (
+                {e.venueStatus === "pending" && e.address && (
                   <>
                     <Button size="sm" onClick={() => act(e, "approve_venue")}>Approve venue</Button>
                     <Button size="sm" variant="secondary" onClick={() => setPrompt({ e, action: "reject_venue" })}>Reject venue</Button>

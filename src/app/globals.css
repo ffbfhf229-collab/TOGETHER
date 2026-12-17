@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./cosmetics.css";
+@import "../../shared/icons.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -36,104 +38,165 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* ─── Glass OS · theme tokens ──────────────────────────────────────────────
-   Three layers: the canvas (--bg), solid content surfaces (--surface…), and
-   glass for things that float above content (navigation, menus, sheets,
-   dialogs, toasts, search). Dark is the signature look; light mirrors it. */
-:root {
-  --bg: #f3f4f7;
-  --bg-deep: #eceef3;
+/* ─── TOGETHER 2.0 tokens ─────────────────────────────────────────────────
+   One system for every screen. Colour roles stay semantic (--fg, --surface,
+   --accent …) so components never hard-code a theme. Three layers of depth:
+     ground   – --bg with a slow ambient light behind everything
+     frame    – translucent cards with a lit top edge (no blur, cheap to paint)
+     glass    – floating chrome (navigation, menus, dialogs) with real blur
+   --accent is readable as text, --accent-fill is the loud one and always
+   carries --on-accent. .light and .dark also work on a part of a page. */
+:root, .light {
+  --brand: #5a14fb;
+  --mark-front: #5a14fb;
+  --mark-back: #b693fb;
+  --bg: #f4f3f9;
   --surface: #ffffff;
-  --surface-2: #f2f3f7;
-  --surface-3: #e8eaf0;
-  --line: rgba(14, 18, 30, 0.08);
-  --line-strong: rgba(14, 18, 30, 0.14);
-  --highlight: rgba(255, 255, 255, 0.9);
-  --fg: #0c0e13;
-  --fg-2: #4a5263;
-  --fg-3: #6b7282;
-  --accent: #3f73f6;
-  --accent-2: #8fb0ff;
-  --violet: #7a5cf0;
-  --accent-fg: #ffffff;
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
-  --accent-glow: color-mix(in srgb, var(--accent) 60%, transparent);
-  --success: #0e9a57;
-  --success-soft: rgba(14, 154, 87, 0.1);
-  --danger: #dc3f45;
-  --danger-soft: rgba(220, 63, 69, 0.1);
-  --warning: #b87100;
-  --warning-soft: rgba(217, 138, 0, 0.12);
-  --overlay: rgba(12, 14, 20, 0.36);
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 0 0 0.5px rgba(16, 24, 40, 0.02);
-  --shadow-card-hover: 0 2px 6px rgba(16, 24, 40, 0.06), 0 14px 32px -16px rgba(16, 24, 40, 0.18);
-  --shadow-pop: 0 18px 48px -16px rgba(16, 24, 40, 0.28), 0 2px 6px rgba(16, 24, 40, 0.06);
-  /* Glass tiers: bars (header), panels (navigation, menus, popovers), strong (dialogs, sheets). */
-  --glass-bar: rgba(243, 244, 247, 0.78);
-  --glass-bg: rgba(255, 255, 255, 0.76);
-  --glass-bg-strong: rgba(255, 255, 255, 0.92);
-  --glass-rim: rgba(255, 255, 255, 1);
-  --glass-rim-low: rgba(255, 255, 255, 0.35);
-  --glass-edge: rgba(14, 18, 30, 0.09);
-  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 40%);
-  --glass-shadow: 0 1px 1px rgba(16, 24, 40, 0.04), 0 16px 40px -18px rgba(16, 24, 40, 0.28);
-  --light-1: color-mix(in srgb, var(--violet) 9%, transparent);
-  --light-2: color-mix(in srgb, var(--accent) 9%, transparent);
-  --grain-opacity: 0.025;
-  --nav-w: 248px;
+  --surface-2: #eeecf5;
+  --surface-3: #e1deeb;
+  --line: rgba(24, 20, 40, 0.08);
+  --line-strong: rgba(24, 20, 40, 0.17);
+  --fg: #14121c;
+  --fg-2: #4a4758;
+  --fg-3: #676476;
+  --accent: #4d10e6;
+  --accent-fill: var(--brand);
+  --on-accent: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent-fill) 10%, transparent);
+  --success: #0b7a43;
+  --success-soft: rgba(11, 122, 67, 0.11);
+  --danger: #c8143f;
+  --danger-fill: #d11a4a;
+  --danger-soft: rgba(209, 26, 74, 0.1);
+  --warning: #8a5a00;
+  --warning-soft: rgba(214, 150, 0, 0.16);
+  --coin: #e0a100;
+  --overlay: rgba(14, 15, 24, 0.42);
+  /* Frames: cards and sections. */
+  --card-fill: rgba(255, 255, 255, 0.78);
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 42%);
+  --card-edge: rgba(24, 20, 40, 0.07);
+  --card-hi: rgba(255, 255, 255, 0.9);
+  --shadow-card: 0 1px 2px rgba(20, 18, 40, 0.04), 0 10px 30px -18px rgba(40, 24, 90, 0.22);
+  --field-fill: rgba(255, 255, 255, 0.86);
+  /* Glass: floating chrome. */
+  --glass-bar: rgba(246, 245, 251, 0.72);
+  --glass-bg: rgba(255, 255, 255, 0.8);
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --shadow-float: 0 0 0 1px rgba(24, 20, 40, 0.06), 0 2px 6px rgba(20, 22, 40, 0.05), 0 24px 54px -22px rgba(40, 24, 90, 0.38);
+  --glow-accent: 0 8px 26px -10px color-mix(in srgb, var(--accent-fill) 70%, transparent);
+  /* Ambient light behind the page (see body::before). */
+  --amb-1: color-mix(in srgb, var(--accent-fill) 16%, transparent);
+  --amb-2: rgba(70, 140, 255, 0.1);
+  --amb-3: rgba(255, 90, 170, 0.08);
+  /* Heights other layouts subtract: desktop navigation, phone dock. */
+  --top: 0px;
   --dock: calc(84px + env(safe-area-inset-bottom));
+  /* What is left for screens that fill the window: chats and channels, and full-screen videos. */
+  --view: calc(100dvh - var(--top) - var(--dock));
+  --video: calc(100dvh - var(--top));
+  /* Where floating things (toasts, the search pill) sit above the bottom edge. */
+  --float: calc(var(--dock) + 10px);
   color-scheme: light;
 }
 @media (min-width: 1024px) {
-  :root { --dock: 0px; }
+  :root { --top: 80px; --dock: 0px; --float: 24px; }
 }
-html[data-sidebar="collapsed"] { --nav-w: 72px; }
-
+/* A conversation gets the whole phone screen; its message field takes the place of the dock. */
+@media (max-width: 1023px) {
+  :root:has([data-conversation]) { --dock: env(safe-area-inset-bottom); --float: calc(env(safe-area-inset-bottom) + 84px); }
+}
 .dark {
-  --bg: #07080b;
-  --bg-deep: #050609;
-  --surface: #0e1015;
-  --surface-2: #15171e;
-  --surface-3: #1c1f28;
-  --line: rgba(255, 255, 255, 0.065);
-  --line-strong: rgba(255, 255, 255, 0.12);
-  --highlight: rgba(255, 255, 255, 0.045);
-  --fg: #eef0f5;
-  --fg-2: #a3aab8;
-  --fg-3: #7a8191;
-  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
-  --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
-  --success: #34d189;
-  --success-soft: rgba(52, 209, 137, 0.12);
-  --danger: #ff6159;
-  --danger-soft: rgba(255, 97, 89, 0.13);
-  --warning: #ffb83d;
-  --warning-soft: rgba(255, 184, 61, 0.12);
-  --overlay: rgba(2, 3, 6, 0.6);
-  --shadow-card: 0 1px 0 0 var(--highlight) inset, 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 1px 0 0 rgba(255, 255, 255, 0.07) inset, 0 18px 40px -20px rgba(0, 0, 0, 0.9);
-  --shadow-pop: 0 1px 0 0 rgba(255, 255, 255, 0.06) inset, 0 28px 64px -20px rgba(0, 0, 0, 0.9);
-  --glass-bar: rgba(7, 8, 11, 0.74);
-  --glass-bg: rgba(20, 22, 30, 0.74);
-  --glass-bg-strong: rgba(16, 18, 25, 0.92);
-  --glass-rim: rgba(255, 255, 255, 0.2);
-  --glass-rim-low: rgba(255, 255, 255, 0.03);
-  --glass-edge: rgba(255, 255, 255, 0.07);
-  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 38%);
-  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 56px -22px rgba(0, 0, 0, 0.9);
-  --light-1: color-mix(in srgb, var(--violet) 11%, transparent);
-  --light-2: color-mix(in srgb, var(--accent) 10%, transparent);
-  --grain-opacity: 0.035;
+  --bg: #08070e;
+  --surface: #13121b;
+  --surface-2: #1c1a26;
+  --surface-3: #272434;
+  --line: rgba(236, 230, 255, 0.08);
+  --line-strong: rgba(236, 230, 255, 0.17);
+  --fg: #f4f3fa;
+  --fg-2: #bcb8cc;
+  --fg-3: #918da6;
+  --mark-front: #ffffff;
+  --mark-back: #b693fb;
+  --accent: #bda6ff;
+  --accent-fill: #6d35ff;
+  --accent-soft: color-mix(in srgb, var(--accent-fill) 24%, transparent);
+  --success: #3ecf86;
+  --success-soft: rgba(62, 207, 134, 0.14);
+  --danger: #ff6b87;
+  --danger-fill: #d11a4a;
+  --danger-soft: rgba(255, 84, 118, 0.15);
+  --warning: #f5b83d;
+  --warning-soft: rgba(245, 184, 61, 0.14);
+  --coin: #ffc53d;
+  --overlay: rgba(3, 2, 8, 0.66);
+  --card-fill: rgba(24, 22, 36, 0.62);
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 46%);
+  --card-edge: rgba(236, 230, 255, 0.085);
+  --card-hi: rgba(255, 255, 255, 0.07);
+  --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.3), 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+  --field-fill: rgba(255, 255, 255, 0.04);
+  --glass-bar: rgba(12, 11, 20, 0.66);
+  --glass-bg: rgba(22, 20, 34, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.1);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 26px 60px -22px rgba(0, 0, 0, 0.95);
+  --glow-accent: 0 10px 30px -10px color-mix(in srgb, var(--accent-fill) 85%, transparent);
+  --amb-1: color-mix(in srgb, var(--accent-fill) 30%, transparent);
+  --amb-2: rgba(40, 90, 255, 0.16);
+  --amb-3: rgba(220, 40, 160, 0.12);
   color-scheme: dark;
 }
-.dark { --accent: #4c7dff; --accent-2: #93b4ff; --violet: #8b6cff; }
 
-/* Accent colours chosen in Settings → Appearance (electric blue is the default above). */
-[data-accent="violet"] { --accent: #7c5cff; --accent-2: #b4a3ff; --violet: #b06cff; }
-[data-accent="pink"] { --accent: #e43d8a; --accent-2: #ff9cc8; --violet: #b45cf0; }
-[data-accent="orange"] { --accent: #e8590c; --accent-2: #ffa66b; --violet: #e0457a; }
-[data-accent="green"] { --accent: #12a150; --accent-2: #6fe0a0; --violet: #0d9488; }
-[data-accent="teal"] { --accent: #0d9488; --accent-2: #5eead4; --violet: #3f73f6; }
+/* Themes (Settings → Appearance): the ground, its light and the default accent move together. */
+.dark[data-palette="aurora"] {
+  --bg: #05100f; --surface: #0f1a1a; --surface-2: #162423; --surface-3: #1f302f;
+  --card-fill: rgba(16, 32, 31, 0.6); --glass-bg: rgba(14, 28, 28, 0.8); --glass-bar: rgba(6, 16, 16, 0.66);
+  --amb-1: rgba(20, 200, 160, 0.2); --amb-2: rgba(40, 120, 255, 0.16); --amb-3: rgba(120, 255, 200, 0.08);
+}
+.dark[data-palette="ember"] {
+  --bg: #0f0708; --surface: #1b1112; --surface-2: #261718; --surface-3: #331f21;
+  --card-fill: rgba(36, 20, 22, 0.6); --glass-bg: rgba(34, 18, 20, 0.8); --glass-bar: rgba(16, 7, 8, 0.66);
+  --amb-1: rgba(255, 90, 60, 0.2); --amb-2: rgba(255, 170, 60, 0.12); --amb-3: rgba(255, 40, 120, 0.12);
+}
+.dark[data-palette="graphite"] {
+  --bg: #0a0a0b; --surface: #151517; --surface-2: #1e1e21; --surface-3: #2a2a2e;
+  --line: rgba(255, 255, 255, 0.08); --line-strong: rgba(255, 255, 255, 0.17);
+  --card-fill: rgba(28, 28, 31, 0.66); --glass-bg: rgba(26, 26, 29, 0.8); --glass-bar: rgba(10, 10, 11, 0.7);
+  --fg-2: #bdbdc4; --fg-3: #8f8f98;
+  --amb-1: rgba(255, 255, 255, 0.05); --amb-2: rgba(255, 255, 255, 0.03); --amb-3: rgba(255, 255, 255, 0.02);
+}
+.dark[data-palette="ocean"] {
+  --bg: #050a14; --surface: #0f1522; --surface-2: #161e2e; --surface-3: #202a3d;
+  --card-fill: rgba(18, 26, 44, 0.6); --glass-bg: rgba(16, 24, 40, 0.8); --glass-bar: rgba(6, 10, 20, 0.66);
+  --amb-1: rgba(50, 110, 255, 0.22); --amb-2: rgba(0, 200, 255, 0.12); --amb-3: rgba(140, 80, 255, 0.12);
+}
+.light[data-palette="aurora"], :root:not(.dark)[data-palette="aurora"] { --amb-1: rgba(20, 200, 160, 0.14); --amb-2: rgba(40, 120, 255, 0.08); }
+:root:not(.dark)[data-palette="ember"] { --amb-1: rgba(255, 110, 70, 0.14); --amb-2: rgba(255, 180, 60, 0.1); }
+:root:not(.dark)[data-palette="ocean"] { --amb-1: rgba(50, 110, 255, 0.14); --amb-2: rgba(0, 200, 255, 0.1); }
+:root:not(.dark)[data-palette="graphite"] { --amb-1: rgba(0, 0, 0, 0.03); --amb-2: rgba(0, 0, 0, 0.02); --amb-3: transparent; }
+
+/* Accent choices from Settings → Appearance ("blue" is the legacy key of the brand accent). */
+[data-accent="violet"] { --accent: #8a1fb0; --accent-fill: #9a2bc4; --on-accent: #ffffff; }
+[data-accent="pink"] { --accent: #b81f68; --accent-fill: #cc2a78; --on-accent: #ffffff; }
+[data-accent="orange"] { --accent: #b0440a; --accent-fill: #ff6a1a; --on-accent: #15161a; }
+[data-accent="green"] { --accent: #11713d; --accent-fill: #147a43; --on-accent: #ffffff; }
+[data-accent="teal"] { --accent: #0a6c65; --accent-fill: #0b7a71; --on-accent: #ffffff; }
+.dark[data-accent="violet"] { --accent: #e3a3ff; }
+.dark[data-accent="pink"] { --accent: #ff8fc1; }
+.dark[data-accent="orange"] { --accent: #ff9a5c; }
+.dark[data-accent="green"] { --accent: #66dc9a; }
+.dark[data-accent="teal"] { --accent: #5adccb; }
+
+:root {
+  /* A lit fill for the one loud control on a screen; works for every accent. */
+  --accent-grad: linear-gradient(135deg, color-mix(in oklab, var(--accent-fill), white 16%) 0%, var(--accent-fill) 52%, color-mix(in oklab, var(--accent-fill), black 14%) 100%);
+  --accent-text: linear-gradient(100deg, var(--fg) 10%, color-mix(in oklab, var(--accent), var(--fg) 20%) 90%);
+  /* Motion: three durations and three curves for the whole app. */
+  --dur-1: 140ms;
+  --dur-2: 240ms;
+  --dur-3: 420ms;
+  --ease-gentle: cubic-bezier(0.34, 1.26, 0.64, 1);
+}
 
 @theme inline {
   --color-bg: var(--bg);
@@ -146,40 +209,39 @@ html[data-sidebar="collapsed"] { --nav-w: 72px; }
   --color-fg-2: var(--fg-2);
   --color-fg-3: var(--fg-3);
   --color-accent: var(--accent);
-  --color-accent-2: var(--accent-2);
-  --color-violet: var(--violet);
-  --color-accent-fg: var(--accent-fg);
+  --background-color-accent: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
+  --color-brand: var(--brand);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
+  --background-color-danger: var(--danger-fill);
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-coin: var(--coin);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
-  /* Shape: large radii only for things that float. */
-  --radius-control: 10px;
-  --radius-field: 12px;
-  --radius-card: 18px;
-  --radius-panel: 22px;
+  --radius-control: 12px;
+  --radius-field: 14px;
+  --radius-card: 22px;
+  --radius-panel: 24px;
   --radius-sheet: 28px;
-  --shadow-card: var(--shadow-card);
-  --shadow-card-hover: var(--shadow-card-hover);
-  --shadow-pop: var(--shadow-pop);
-  /* Type scale. Headings get tighter rather than bigger. */
-  --text-display: 3.25rem;
-  --text-display--line-height: 1.02;
-  --text-display--letter-spacing: -0.04em;
-  --text-title-1: 1.75rem;
-  --text-title-1--line-height: 1.12;
-  --text-title-1--letter-spacing: -0.025em;
-  --text-title-2: 1.3125rem;
-  --text-title-2--line-height: 1.2;
-  --text-title-2--letter-spacing: -0.018em;
+  --shadow-pop: var(--shadow-float);
+  /* Type scale: heavy, tight headings over a calm 15 px body. */
+  --text-display: 4rem;
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.045em;
+  --text-title-1: 2.25rem;
+  --text-title-1--line-height: 1.06;
+  --text-title-1--letter-spacing: -0.038em;
+  --text-title-2: 1.5rem;
+  --text-title-2--line-height: 1.16;
+  --text-title-2--letter-spacing: -0.028em;
   --text-title-3: 1.0625rem;
   --text-title-3--line-height: 1.35;
-  --text-title-3--letter-spacing: -0.01em;
+  --text-title-3--letter-spacing: -0.014em;
   --text-body: 0.9375rem;
   --text-body--line-height: 1.55;
   --text-callout: 0.875rem;
@@ -188,316 +250,344 @@ html[data-sidebar="collapsed"] { --nav-w: 72px; }
   --text-caption--line-height: 1.4;
   --text-micro: 0.75rem;
   --text-micro--line-height: 1.35;
-  --text-overline: 0.6875rem;
-  --text-overline--line-height: 1.3;
-  --text-overline--letter-spacing: 0.08em;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --animate-fade-in: fade-in 0.32s var(--ease-out-expo) both;
+  --animate-fade-in: fade-in 0.28s var(--ease-out-expo) both;
   --animate-rise: rise 0.5s var(--ease-out-expo) both;
-  --animate-shimmer: shimmer 2.2s linear infinite;
-  /* Kept for older markup; no longer floats (nothing should move on its own). */
-  --animate-float: none;
+  --animate-pop: pop 0.42s var(--ease-gentle) both;
+  --animate-float: float 6s ease-in-out infinite;
 }
 
-/* Sidebar state (set before paint by the inline script in app/layout.tsx). */
-@custom-variant collapsed (&:where([data-sidebar="collapsed"] *));
-
-@keyframes fade-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-@keyframes rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-/* "… is typing": three dots taking turns. Static under reduced motion. */
-@keyframes typing-dot {
-  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-3px); }
-}
-.typing-dot { animation: typing-dot 1.2s ease-in-out infinite; }
-/* A soft pulse for live states (searching, recording). Off under reduced motion. */
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.92); } }
+@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes skeleton-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 @keyframes live-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live, var(--accent)) 45%, transparent); }
-  100% { box-shadow: 0 0 0 10px transparent; }
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live, var(--accent-fill)) 45%, transparent); }
+  to { box-shadow: 0 0 0 10px transparent; }
 }
+@keyframes ambient-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-3%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(2%, -2%, 0) scale(1.02); }
+}
+/* Likes, saves and follows: a short heartbeat and a ring of light. */
+@keyframes heart-beat { 0% { transform: scale(1); } 30% { transform: scale(1.32); } 55% { transform: scale(0.92); } 100% { transform: scale(1); } }
+@keyframes burst { from { opacity: 0.75; transform: scale(0.4); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(220%) skewX(-18deg); } }
+@keyframes progress-fill { from { transform: scaleX(0); } }
+@keyframes celebrate { 0% { transform: scale(0.6) rotate(-8deg); opacity: 0; } 60% { transform: scale(1.08) rotate(2deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes ping-ring { from { transform: scale(0.85); opacity: 0.6; } to { transform: scale(1.6); opacity: 0; } }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
 
 /* ─── Base ─────────────────────────────────────────────────────────────── */
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    text-rendering: optimizeLegibility;
     background: var(--bg);
+    scroll-padding-top: calc(var(--top) + 72px);
   }
   body {
-    background: var(--bg);
+    /* The page ground is painted by html; body stays clear so the ambient light shows. */
+    background: transparent;
     color: var(--fg);
     font-family: var(--font-sans);
     font-size: var(--text-body);
-    font-feature-settings: "cv11", "ss01", "ss03";
+    font-feature-settings: "cv11", "ss03";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  h1, h2, h3, h4 {
-    font-family: var(--font-display);
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-  }
-  p {
-    text-wrap: pretty;
-  }
-  ::selection {
-    background: color-mix(in srgb, var(--accent) 32%, transparent);
-  }
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
-  }
-  input::placeholder, textarea::placeholder {
-    color: var(--fg-3);
-  }
-  /* Native controls follow the theme. */
-  input, select, textarea {
-    accent-color: var(--accent);
-  }
+  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+  h1, h2 { font-weight: 750; }
+  p { text-wrap: pretty; }
+  ::selection { background: color-mix(in srgb, var(--accent-fill) 34%, transparent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  input::placeholder, textarea::placeholder { color: var(--fg-3); }
+  input, select, textarea { accent-color: var(--accent-fill); }
 }
+
+/* Ambient light: two soft glows that drift very slowly behind every screen.
+   One fixed layer, transform-only animation, off with reduced motion. */
+body::before {
+  content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(42% 38% at 18% 8%, var(--amb-1), transparent 70%),
+    radial-gradient(36% 34% at 88% 14%, var(--amb-2), transparent 70%),
+    radial-gradient(40% 40% at 70% 92%, var(--amb-3), transparent 72%);
+  animation: ambient-drift 48s ease-in-out infinite alternate;
+  will-change: transform;
+}
+/* A faint dot grid near the top edge: structure without noise. */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1.4px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(70% 46% at 50% 0%, #000, transparent 75%);
+  mask-image: radial-gradient(70% 46% at 50% 0%, #000, transparent 75%);
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduced"]) { scroll-behavior: smooth; }
+}
+/* iOS zooms into fields below 16 px. */
+@media (pointer: coarse) { input, select, textarea { font-size: max(16px, 1em) !important; } }
 
 @layer utilities {
-  .text-gradient {
-    background: linear-gradient(100deg, var(--fg) 10%, color-mix(in srgb, var(--accent-2) 70%, var(--fg)) 55%, color-mix(in srgb, var(--violet) 75%, var(--accent-2)) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  /* The one gradient in the product: primary actions, the brand dot, active marks. */
-  .bg-accent-gradient {
-    background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, white) 0%, var(--accent) 45%, color-mix(in oklab, var(--accent) 62%, var(--violet)) 100%);
-  }
-  .text-overline-label {
-    font-size: var(--text-overline);
-    line-height: 1.3;
-    letter-spacing: 0.08em;
-    font-weight: 650;
-    text-transform: uppercase;
-    color: var(--fg-3);
-  }
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
-  .scrollbar-none {
-    scrollbar-width: none;
-  }
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .skeleton {
-    background: linear-gradient(90deg, var(--surface-2) 30%, color-mix(in srgb, var(--surface-3) 70%, var(--surface-2)) 50%, var(--surface-2) 70%);
-    background-size: 300% 100%;
-    animation: var(--animate-shimmer);
-  }
-  .snap-feed {
-    scroll-snap-type: y mandatory;
-    overscroll-behavior-y: contain;
-  }
-  .snap-item {
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
-  /* Fades a horizontally scrolling row at its edges so it reads as scrollable. */
+  .tabular { font-variant-numeric: tabular-nums; }
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .snap-feed { scroll-snap-type: y mandatory; overscroll-behavior-y: contain; }
+  .snap-item { scroll-snap-align: start; scroll-snap-stop: always; }
+  /* A scrolling row fades at its edges so it reads as scrollable. */
   .fade-x {
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
   }
-  .live-pulse {
-    animation: live-pulse 1.6s var(--ease-out-expo) infinite;
-  }
+  .live-pulse { animation: live-pulse 1.6s var(--ease-out-expo) infinite; }
+  .typing-dot { animation: typing-dot 1.2s ease-in-out infinite; }
+  .text-gradient { background: var(--accent-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .bg-accent-grad { background: var(--accent-grad); color: var(--on-accent); }
+  .glow-accent { box-shadow: var(--glow-accent); }
+  .heart-beat { animation: heart-beat 0.5s var(--ease-out-expo); }
+  .celebrate { animation: celebrate 0.6s var(--ease-gentle) both; }
+  .float-slow { animation: var(--animate-float); }
 }
 
-/* ─── Glass OS surfaces ─────────────────────────────────────────────────────
-   Glass is used only for what floats above content: navigation, floating
-   controls, menus, popovers, dialogs, sheets, toasts and search. Content
-   (posts, cards, forms) sits on solid surfaces so it always reads well. */
 @layer components {
-  /* Content surface: solid, hairline edge, a 1 px highlight along the top. */
-  .surface {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-card);
+  /* ─── Frames ───────────────────────────────────────────────────────────
+     The main structural element: a translucent card with a lit top edge.
+     A frame inside a frame dissolves (see the unlayered rule below), so
+     structure never turns into boxes inside boxes. */
+  .frame {
+    position: relative;
+    border-radius: var(--radius-card);
+    background: var(--card-sheen), var(--card-fill);
+    border: 1px solid var(--card-edge);
+    box-shadow: inset 0 1px 0 var(--card-hi), var(--shadow-card);
+    min-width: 0;
   }
+  /* The hero frame of a page: a little more light along its edge. */
+  .frame-hero {
+    border-radius: calc(var(--radius-card) + 6px);
+    background:
+      radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent-fill) 18%, transparent), transparent 55%),
+      var(--card-sheen), var(--card-fill);
+  }
+  .frame + .frame { margin-top: 16px; }
+  :is(.grid, .flex, [class*="space-y-"]) > .frame + .frame { margin-top: 0; }
+  .surface { background: var(--surface); }
+  .surface .surface { background: transparent; }
+  .content-section { min-width: 0; }
+  .content-section + .content-section { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .grid > .content-section + .content-section { margin-top: 0; padding-top: 0; border-top: 0; }
+  /* A row of a plain list: text stays on the page's edge, the hover ground reaches a little past it. */
+  .row-hover { position: relative; z-index: 0; }
+  .row-hover::before {
+    content: ""; position: absolute; inset: 2px -12px; z-index: -1; border-radius: 14px;
+    background: color-mix(in srgb, var(--fg) 5%, transparent);
+    opacity: 0; transition: opacity var(--dur-1) ease;
+  }
+  .row-hover:hover::before, .row-hover:focus-visible::before { opacity: 1; }
+  /* The save row of a long form: stays in reach as a floating glass strip. */
+  .save-bar {
+    position: sticky; bottom: calc(var(--dock, 0px) + 8px); z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    margin-top: 28px; padding: 10px 10px 10px 18px; border-radius: 999px;
+    background: var(--glass-bg); border: 1px solid var(--card-edge); box-shadow: var(--shadow-float);
+    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  }
+  .save-bar > :only-child { margin-left: auto; }
+  /* Names a group inside a panel or form; never an opener above a page heading. */
+  .section-label { font-size: var(--text-caption); line-height: 1.35; font-weight: 600; color: var(--fg-3); }
+  /* A short label above a heading. */
+  .eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-micro); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 
-  /* Tier 1 · bars (sticky headers): tinted, blurred, hairline edge. */
+  /* Frosted bars (sticky headers). */
   .glass {
     background: var(--glass-bar);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
   }
-  /* Tier 2 · floating panels: luminous rim, top sheen, depth. */
+  /* Floating panels (navigation, menus, popovers, dialogs, toasts). */
   .glass-panel {
-    position: relative;
-    isolation: isolate;
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
-    backdrop-filter: blur(24px) saturate(170%);
-    box-shadow: 0 0 0 1px var(--glass-edge), var(--glass-shadow);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--glass-edge) 40%, transparent), transparent 30%), var(--glass-bg);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    backdrop-filter: blur(26px) saturate(170%);
+    box-shadow: inset 0 1px 0 var(--card-hi), var(--shadow-float);
   }
-  .glass-panel::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    pointer-events: none;
-    background: linear-gradient(170deg, var(--glass-rim) 0%, var(--glass-rim-low) 30%, var(--glass-rim-low) 75%, color-mix(in srgb, var(--glass-rim) 40%, transparent) 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  }
-  .glass-panel::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: var(--glass-sheen);
-  }
-  /* Tier 3 · dialogs and sheets: nearly opaque so long text stays easy to read. */
-  .glass-strong {
-    background: var(--glass-bg-strong);
-  }
-  /* Always-dark glass for controls over photos and videos. */
-  .glass-dark {
-    --glass-bg: rgba(8, 9, 13, 0.5);
-    --glass-bar: rgba(8, 9, 13, 0.5);
-    --glass-rim: rgba(255, 255, 255, 0.26);
-    --glass-rim-low: rgba(255, 255, 255, 0.04);
-    --glass-edge: rgba(255, 255, 255, 0.08);
-    --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 45%);
-    color: #fff;
-  }
+  .glass-strong { background: var(--glass-bg); }
+  .dark .glass-strong { background: color-mix(in srgb, var(--surface) 92%, transparent); }
+  /* Controls over photos and videos: dark in both themes. */
+  .glass-dark { --glass-bg: rgba(10, 11, 14, 0.56); --glass-bar: rgba(10, 11, 14, 0.56); --card-hi: rgba(255, 255, 255, 0.08); --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.1); color: #fff; }
 
-  /* The canvas: two still light sources and a fine grain. Nothing moves. */
-  .ambient {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-    background:
-      radial-gradient(60vmax 40vmax at 8% -8%, var(--light-1), transparent 70%),
-      radial-gradient(55vmax 36vmax at 96% -6%, var(--light-2), transparent 70%),
-      linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+  .skeleton { position: relative; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .skeleton::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, var(--fg) 7%, transparent), transparent);
+    animation: skeleton-sweep 1.5s ease-in-out infinite;
   }
-  .ambient::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    opacity: var(--grain-opacity);
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  }
-
-  /* Cards that respond to the pointer: a lift of 1 px and a brighter edge. */
-  .lift {
-    transition: transform 0.24s var(--ease-out-expo), box-shadow 0.24s var(--ease-out-expo), border-color 0.16s;
-  }
-  @media (hover: hover) {
-    .lift:hover {
-      transform: translateY(-1px);
-      box-shadow: var(--shadow-card-hover);
-      border-color: var(--line-strong);
-    }
-  }
-  /* Kept for older markup: no sweep animation any more. */
-  .sheen {
-    overflow: hidden;
-  }
-
-  /* Progressive entrance for lists: set --i on children for a short stagger. */
-  .reveal {
-    animation: var(--animate-rise);
-    animation-delay: calc(min(var(--i, 0), 6) * 40ms);
-  }
-
-  /* Pressable: the shared press feedback for tappable surfaces. */
-  .press {
-    transition: transform 0.16s var(--ease-standard), background-color 0.16s, border-color 0.16s, color 0.16s;
-  }
-  .press:active {
-    transform: scale(0.98);
-  }
-
-  /* Keyboard hint. */
   .kbd {
-    display: inline-flex;
-    align-items: center;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 6px;
-    border: 1px solid var(--line-strong);
-    background: var(--surface-2);
-    color: var(--fg-3);
-    font: 600 11px/1 var(--font-sans);
+    display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px;
+    background: color-mix(in srgb, var(--fg) 7%, transparent); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg-3); font: 600 11px/1 var(--font-sans);
   }
+
+  /* ─── Movement ───────────────────────────────────────────────────────── */
+  .press { transition: transform var(--dur-1) var(--ease-standard), background-color var(--dur-1), color var(--dur-1), box-shadow var(--dur-2); }
+  .press:active { transform: scale(0.97); }
+  .lift { transition: transform var(--dur-3) var(--ease-out-expo), box-shadow var(--dur-3) var(--ease-out-expo), border-color var(--dur-2); }
+  @media (hover: hover) {
+    .lift:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 var(--card-hi), var(--shadow-float); border-color: color-mix(in srgb, var(--accent) 28%, var(--card-edge)); }
+  }
+  /* Entrance for lists: set --i on children for a short stagger. */
+  .reveal { animation: rise 0.5s var(--ease-out-expo) backwards; animation-delay: calc(min(var(--i, 0), 6) * 45ms); }
+  /* Page entrance: the first blocks of a page rise in one after another. */
+  /* A list of cards rises in one after another. */
+  .stagger > * { animation: rise 0.5s var(--ease-out-expo) backwards; }
+  .stagger > :nth-child(2) { animation-delay: 40ms; }
+  .stagger > :nth-child(3) { animation-delay: 80ms; }
+  .stagger > :nth-child(4) { animation-delay: 120ms; }
+  .stagger > :nth-child(5) { animation-delay: 160ms; }
+  .stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+  .page-body > * { animation: rise 0.5s var(--ease-out-expo) backwards; }
+  .page-body > :nth-child(2) { animation-delay: 50ms; }
+  .page-body > :nth-child(3) { animation-delay: 100ms; }
+  .page-body > :nth-child(4) { animation-delay: 150ms; }
+  .page-body > :nth-child(n + 5) { animation-delay: 190ms; }
+  /* A sweep of light across a surface once (purchases, unlocked rewards). */
+  .sheen { position: relative; overflow: hidden; }
+  .sheen::after {
+    content: ""; position: absolute; inset: 0; width: 40%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    animation: sheen 2.6s var(--ease-standard) 0.4s both;
+  }
+  /* The ring of light behind a liked heart or a saved bookmark. */
+  .burst { position: relative; }
+  .burst::after {
+    content: ""; position: absolute; inset: -6px; border-radius: 999px; pointer-events: none;
+    border: 2px solid currentColor; animation: burst 0.55s var(--ease-out-expo) both;
+  }
+  .progress-fill { transform-origin: left; animation: progress-fill 0.9s var(--ease-out-expo) backwards; }
+  .bubble-in { animation: bubble-in 0.32s var(--ease-out-expo) backwards; }
+
+  /* Pointer effects (src/components/effects.tsx writes the variables; only with a mouse and full motion). */
+  [data-magnetic] { translate: var(--mx, 0) var(--my, 0); transition: translate 0.35s var(--ease-out-expo); }
+  [data-tilt] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.4s var(--ease-out-expo); }
+  [data-spotlight] { position: relative; }
+  [data-spotlight]::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+    background: radial-gradient(240px circle at var(--sx, 50%) var(--sy, 50%), color-mix(in srgb, var(--accent-fill) 20%, transparent), transparent 70%);
+  }
+  [data-spotlight][data-lit]::after { opacity: 1; }
+
+  /* ─── Page frame ─────────────────────────────────────────────────────── */
+  .page-body { padding-block: 20px 48px; }
+  .page-intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  .page-intro h2 { font-size: var(--text-title-2); line-height: 1.16; letter-spacing: -0.028em; }
+  .page-intro p { margin-top: 4px; max-width: 60ch; color: var(--fg-2); }
+  @media (min-width: 1024px) { .page-body { padding-block: 8px 80px; } }
+
+  /* The active destination's light (navigation). */
+  .nav-pill {
+    position: absolute; inset: 0; z-index: -1; border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--fg) 12%, transparent), color-mix(in srgb, var(--fg) 6%, transparent));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 14%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+  }
+  .nav-glow {
+    position: absolute; left: 50%; bottom: -1px; width: 18px; height: 3px; translate: -50% 0; border-radius: 3px;
+    background: var(--accent); box-shadow: 0 0 12px 1px var(--accent-fill);
+  }
+  /* Legacy marker, still drawn by older screens. */
+  .wave { position: absolute; left: 50%; bottom: 3px; width: 24px; height: 8px; translate: -50% 0; color: var(--accent-fill); overflow: visible; }
+  .wave path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+
+  /* ─── Sections that keep their own rules ─────────────────────────────── */
+  .select-arrow { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a8191' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 16px; }
+  /* Posts: each one its own frame on a shared rhythm. */
+  .post-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .post-stack > * {
+    border-radius: var(--radius-card); background: var(--card-sheen), var(--card-fill);
+    border: 1px solid var(--card-edge); box-shadow: inset 0 1px 0 var(--card-hi), var(--shadow-card);
+  }
+  @media (max-width: 639px) { .post-stack { margin-inline: -6px; } }
+  .sound-slider { width: 100%; cursor: pointer; }
 }
 
-/* Glass falls back to solid surfaces where blur isn't supported or when the
-   member (or the system) asks for less transparency. */
+/* Micro-interactions for toggles the member just pressed (effects.tsx marks them with data-touched). */
+[data-touched][aria-pressed="true"] :is(svg.lucide-heart, svg.lucide-bookmark, svg.lucide-star, svg.lucide-user-check, svg.lucide-bell-ring, svg.lucide-check) {
+  animation: heart-beat 0.5s var(--ease-out-expo);
+}
+button[data-touched][aria-pressed="true"]:has(svg.lucide-heart, svg.lucide-bookmark) { position: relative; }
+button[data-touched][aria-pressed="true"]:has(svg.lucide-heart, svg.lucide-bookmark)::after {
+  content: ""; position: absolute; left: var(--burst-x, 20px); top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  border-radius: 999px; pointer-events: none; border: 2px solid currentColor;
+  box-shadow: 0 0 14px currentColor; animation: burst 0.6s var(--ease-out-expo) both;
+}
+
+/* A frame inside a frame (or inside a dialog) dissolves into its parent. Unlayered so it wins over utilities. */
+:is(.frame, .post-stack > *, [role="dialog"]) .frame {
+  background: transparent; border-color: transparent; box-shadow: none; border-radius: 0; padding-inline: 0;
+}
+:is(.frame, .post-stack > *, [role="dialog"]) .frame + .frame { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+
+/* Solid bars and panels where blur is missing or unwanted. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background: var(--bg); }
   .glass-panel { background: var(--surface); }
-  .glass-dark { background: rgba(10, 12, 18, 0.88); }
+  .glass-dark { background: rgba(10, 11, 14, 0.9); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  html:not([data-glass="full"]) .glass { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  html:not([data-glass="full"]) .glass-panel { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  html:not([data-glass="full"]) .glass-dark { background: rgba(10, 12, 18, 0.9); }
-  html:not([data-glass="full"]) .ambient::after { display: none; }
+  html:not([data-glass="full"]) :is(.glass, .glass-panel, .save-bar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:not([data-glass="full"]) .frame { background: var(--surface); }
+  html:not([data-glass="full"]) .glass { background: var(--bg); }
+  html:not([data-glass="full"]) .glass-panel { background: var(--surface); }
+  html:not([data-glass="full"]) .glass-dark { background: rgba(10, 11, 14, 0.94); }
 }
-html[data-glass="reduced"] .glass { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-glass="reduced"] .glass-panel { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-glass="reduced"] .glass-dark { background: rgba(10, 12, 18, 0.9); }
-html[data-glass="reduced"] .ambient::after { display: none; }
+html[data-glass="reduced"] :is(.glass, .glass-panel, .save-bar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-glass="reduced"] .frame { background: var(--surface); }
+html[data-glass="reduced"] body::before { opacity: 0.5; }
+html[data-glass="reduced"] .glass { background: var(--bg); }
+html[data-glass="reduced"] .glass-panel { background: var(--surface); }
+html[data-glass="reduced"] .glass-dark { background: rgba(10, 11, 14, 0.94); }
 @media (prefers-contrast: more) {
-  .glass-panel { box-shadow: 0 0 0 1px var(--line-strong), var(--glass-shadow); }
-  .surface { border-color: var(--line-strong); }
+  :root { --line: rgba(20, 22, 26, 0.3); --line-strong: rgba(20, 22, 26, 0.6); --fg-2: #2b3038; --fg-3: #4a505a; }
+  .dark { --line: rgba(255, 255, 255, 0.34); --line-strong: rgba(255, 255, 255, 0.64); --fg-2: #dde1e8; --fg-3: #b5bbc6; }
+  .glass-panel { outline: 1px solid var(--line-strong); }
 }
 
-/* Compact density (Settings → Appearance): every spacing step ~12% tighter, so
-   more fits on screen. Only with a precise pointer: on touch screens tap
-   targets stay comfortable whatever the setting. */
+/* Compact density (Settings → Appearance): tighter spacing for a precise pointer only. */
 @media (pointer: fine) {
   html[data-density="compact"] { --spacing: 0.22rem; }
 }
 
-/* Reduced motion: follows the system unless the member chose otherwise in Settings. */
+/* Reduced motion: the system setting, or the member's own choice in Settings. */
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) *, html:not([data-motion="full"]) *::before, html:not([data-motion="full"]) *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  body::before { animation: none !important; }
+  html *, html *::before, html *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
   }
 }
-html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
+html[data-motion="reduced"] body::before { animation: none; }
+html[data-motion="reduced"] * {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+}
+
+/* Small text links and buttons ("See all", a timestamp, an author's name)
+   get a finger-sized hit area on phones and touch screens. The padding is
+   cancelled by a negative margin, so nothing around them moves. */
+@utility tap {
+  @media (pointer: coarse), (max-width: 47.999rem) {
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
+  }
 }

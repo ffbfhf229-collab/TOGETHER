@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { Moon, Sun, Monitor, Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { api } from "@/lib/client";
+import { BRAND_VERSION } from "@/lib/brand-mark.mjs";
 import { ACCENTS, APP_ICON_KEYS, type Accent, type AppIcon, type DensityPref, type GlassPref, type MotionPref, type Preferences } from "@/lib/preferences";
 
 export type ThemePref = "light" | "dark" | "system";
@@ -16,7 +17,7 @@ export function applyTheme(pref: ThemePref) {
 }
 
 const THEME_EVENT = "tg-theme-change";
-// Dark is TOGETHER's signature look and the default until the member picks otherwise.
+// The device decides until the member picks a theme.
 const readPref = (): ThemePref => (localStorage.getItem("tg-theme") as ThemePref) || "dark";
 function subscribe(cb: () => void) {
   const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -35,7 +36,7 @@ function subscribe(cb: () => void) {
 }
 
 export function useTheme() {
-  const pref = useSyncExternalStore<ThemePref>(subscribe, readPref, () => "dark");
+  const pref = useSyncExternalStore<ThemePref>(subscribe, readPref, () => "system");
   const set = (p: ThemePref) => {
     localStorage.setItem("tg-theme", p);
     applyTheme(p);
@@ -52,7 +53,7 @@ export function ThemeSwitcher({ className, labels }: { className?: string; label
     { v: "system", icon: <Monitor />, label: "System" },
   ];
   return (
-    <div className={cn("inline-flex rounded-[12px] bg-surface-2 p-0.5 shadow-[inset_0_0_0_1px_var(--line)]", className)} role="radiogroup" aria-label="Theme">
+    <div className={cn("inline-flex rounded-field bg-surface-2 p-1", className)} role="radiogroup" aria-label="Theme">
       {opts.map((o) => (
         <button
           key={o.v}
@@ -62,7 +63,7 @@ export function ThemeSwitcher({ className, labels }: { className?: string; label
           aria-label={o.label}
           title={o.label}
           onClick={() => set(o.v)}
-          className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-micro font-semibold transition-colors duration-150 [&_svg]:size-4", pref === o.v ? "bg-surface-3 text-fg shadow-[inset_0_1px_0_var(--highlight)] dark:bg-surface-3" : "text-fg-3 hover:text-fg")}
+          className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2.5 text-micro font-semibold transition-colors duration-150 [&_svg]:size-4", pref === o.v ? "bg-surface text-fg shadow-[0_1px_2px_rgb(0_0_0/0.12)] dark:bg-surface-3" : "text-fg-3 hover:text-fg")}
         >
           {o.icon}
           {labels && <span>{o.label}</span>}
@@ -127,7 +128,7 @@ export function applyAppearance(a: Partial<Appearance>) {
 
 /** Swaps the browser-tab icon. Installed apps keep the icon they were installed with. */
 function setFavicon(icon: AppIcon) {
-  const href = icon === "original" ? "/icon.svg" : `/icons/app-${icon}.svg`;
+  const href = `${icon === "original" ? "/icon.svg" : `/icons/app-${icon}.svg`}?v=${BRAND_VERSION}`;
   let link = document.querySelector<HTMLLinkElement>("link[data-tg-icon]");
   if (!link) {
     document.querySelectorAll<HTMLLinkElement>("link[rel~='icon']").forEach((l) => l.remove());
@@ -191,9 +192,85 @@ export function AccentPicker({ className }: { className?: string }) {
           className={cn("relative flex size-10 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-surface transition active:scale-90", accent === a.v ? "ring-2" : "hover:scale-105")}
           style={{ background: a.color, ["--tw-ring-color" as string]: a.color }}
         >
-          {accent === a.v && <Check className="size-5" strokeWidth={3} />}
+          {accent === a.v && <Check className="size-5" />}
         </button>
       ))}
+    </div>
+  );
+}
+
+// ─── Themes (TOGETHER 2.0) ──────────────────────────────────────────────────
+// A theme moves the ground, its ambient light and the surfaces together; the
+// accent colour stays the member's own choice. Kept on this device.
+
+export const PALETTES = [
+  { v: "midnight", label: "Midnight", text: "Deep violet night, the TOGETHER default.", bg: "#08070e", a: "#6d35ff", b: "#2850ff" },
+  { v: "aurora", label: "Aurora", text: "Teal and emerald northern light.", bg: "#05100f", a: "#14c8a0", b: "#2878ff" },
+  { v: "ocean", label: "Ocean", text: "Cool blues from the deep sea.", bg: "#050a14", a: "#326eff", b: "#00c8ff" },
+  { v: "ember", label: "Ember", text: "Warm rose and amber glow.", bg: "#0f0708", a: "#ff5a3c", b: "#ff2878" },
+  { v: "graphite", label: "Graphite", text: "Quiet monochrome, no colour cast.", bg: "#0a0a0b", a: "#5a5a60", b: "#2a2a2e" },
+] as const;
+export type Palette = (typeof PALETTES)[number]["v"];
+const PALETTE_KEYS = PALETTES.map((p) => p.v) as readonly string[];
+const PALETTE_EVENT = "tg-palette-change";
+const readPalette = (): Palette => {
+  const v = localStorage.getItem("tg-palette");
+  return v && PALETTE_KEYS.includes(v) ? (v as Palette) : "midnight";
+};
+function subscribePalette(cb: () => void) {
+  window.addEventListener(PALETTE_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(PALETTE_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+export function usePalette() {
+  const palette = useSyncExternalStore<Palette>(subscribePalette, readPalette, () => "midnight");
+  const set = (p: Palette) => {
+    localStorage.setItem("tg-palette", p);
+    if (p === "midnight") delete document.documentElement.dataset.palette;
+    else document.documentElement.dataset.palette = p;
+    window.dispatchEvent(new Event(PALETTE_EVENT));
+  };
+  return { palette, set };
+}
+
+/** Theme cards with a small live preview of each ground and its light. */
+export function ThemeGallery({ className }: { className?: string }) {
+  const { palette, set } = usePalette();
+  return (
+    <div role="radiogroup" aria-label="Theme" className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5", className)}>
+      {PALETTES.map((p) => {
+        const on = palette === p.v;
+        return (
+          <button
+            key={p.v}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => set(p.v)}
+            className={cn(
+              "group press flex flex-col overflow-hidden rounded-[18px] text-left shadow-[inset_0_0_0_1px_var(--line)] transition-[box-shadow,transform] duration-200",
+              on ? "shadow-[inset_0_0_0_2px_var(--accent),var(--glow-accent)]" : "hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1px_var(--line-strong)]",
+            )}
+          >
+            <span aria-hidden className="relative block h-20 overflow-hidden" style={{ background: p.bg }}>
+              <span className="absolute -top-6 -left-4 size-24 rounded-full opacity-70 blur-2xl transition-transform duration-700 group-hover:translate-x-3" style={{ background: p.a }} />
+              <span className="absolute -right-6 -bottom-8 size-24 rounded-full opacity-50 blur-2xl transition-transform duration-700 group-hover:-translate-x-3" style={{ background: p.b }} />
+              <span className="absolute inset-x-3 bottom-3 h-5 rounded-full border border-white/15 bg-white/10 backdrop-blur-sm" />
+              <span className="absolute top-3 left-3 h-2 w-10 rounded-full bg-white/70" />
+              <span className="absolute top-7 left-3 h-1.5 w-16 rounded-full bg-white/25" />
+              {on && <span className="absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-full bg-white text-black animate-pop"><Check className="size-4" /></span>}
+            </span>
+            <span className="px-3 py-2.5">
+              <span className="block text-callout font-semibold">{p.label}</span>
+              <span className="mt-0.5 block text-micro leading-snug text-fg-3">{p.text}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

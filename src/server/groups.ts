@@ -3,6 +3,7 @@ import type { Tx } from "./db";
 import type { SessionUser } from "./auth";
 import { mediaUrl } from "./storage";
 import { forbidden } from "./errors";
+import { isStaff } from "./auth";
 import type { ClubSummary, CommunitySummary, EventItem, Interest } from "@/lib/types";
 import type { AgePolicy, ClubStatus } from "@/lib/constants";
 
@@ -44,7 +45,9 @@ export function assertAgePolicy(policy: AgePolicy, user: SessionUser) {
 type CommunityRow = {
   id: string; slug: string; name: string; description: string; avatar_id: string | null; visibility: "public" | "private";
   age_policy: AgePolicy; member_count: number; status: "active" | "suspended"; my_role: CommunitySummary["myRole"];
-  my_status: CommunitySummary["myStatus"]; cat_id: string | null; cat_name: string | null; cat_icon: string | null; cat_color: string | null;
+  my_status: CommunitySummary["myStatus"]; activity_type: "online" | "offline" | "hybrid"; language: string | null;
+  country_code: string | null; city: string | null; city_id: number | null; schedule: CommunitySummary["schedule"]; post_policy: "members" | "moderators";
+  cat_id: string | null; cat_name: string | null; cat_icon: string | null; cat_color: string | null;
 };
 
 export const toCommunity = (r: CommunityRow): CommunitySummary => ({
@@ -60,11 +63,19 @@ export const toCommunity = (r: CommunityRow): CommunitySummary => ({
   status: r.status,
   myRole: r.my_status === "active" ? r.my_role : null,
   myStatus: r.my_status,
+  activityType: r.activity_type,
+  language: r.language,
+  countryCode: r.country_code,
+  city: r.city,
+  cityId: r.city_id,
+  schedule: r.schedule,
+  postPolicy: r.post_policy,
 });
 
 export function communitySelect(tx: Tx, userId: string) {
   return tx`
     select c.id, c.slug, c.name, c.description, c.avatar_id, c.visibility, c.age_policy, c.member_count, c.status,
+           c.activity_type, c.language, c.country_code, c.city, c.city_id, c.schedule, c.post_policy,
            cm.role as my_role, cm.status as my_status, i.id as cat_id, i.name as cat_name, i.icon as cat_icon, i.color as cat_color
       from public.communities c
       left join public.community_members cm on cm.community_id = c.id and cm.user_id = ${userId}
@@ -109,8 +120,8 @@ export function clubSelect(tx: Tx, userId: string) {
 
 type EventRow = {
   id: string; title: string; description: string; starts_at: Date; ends_at: Date | null; venue_name: string; address: string | null;
-  venue_status: string; city: string; location_type: "in_person" | "online"; online_url: string | null; cover_id: string | null; max_participants: number | null; participant_count: number; rules: string;
-  age_policy: AgePolicy; status: EventItem["status"]; cat_id: string | null; cat_name: string | null; cat_icon: string | null; cat_color: string | null;
+  venue_status: string; city: string; location_type: "in_person" | "online" | "hybrid"; online_url: string | null; venue_kind: string | null; supervisor_id: string | null; cover_id: string | null; max_participants: number | null; participant_count: number; rules: string;
+  age_policy: AgePolicy; requires_verification: boolean; status: EventItem["status"]; cat_id: string | null; cat_name: string | null; cat_icon: string | null; cat_color: string | null;
   club_id: string | null; club_slug: string | null; club_name: string | null; club_logo: string | null;
   community_id: string | null; community_slug: string | null; community_name: string | null;
   registered: boolean; saved: boolean; can_manage: boolean;
@@ -118,8 +129,8 @@ type EventRow = {
 
 export function eventSelect(tx: Tx, userId: string) {
   return tx`
-    select e.id, e.title, e.description, e.starts_at, e.ends_at, e.venue_name, e.address, e.venue_status, e.city, e.location_type, e.online_url, e.cover_id,
-           e.max_participants, e.participant_count, e.rules, e.age_policy, e.status,
+    select e.id, e.title, e.description, e.starts_at, e.ends_at, e.venue_name, e.address, e.venue_status, e.city, e.location_type, e.online_url, e.venue_kind, e.supervisor_id, e.cover_id,
+           e.max_participants, e.participant_count, e.rules, e.age_policy, e.requires_verification, e.status,
            i.id as cat_id, i.name as cat_name, i.icon as cat_icon, i.color as cat_color,
            cl.id as club_id, cl.slug as club_slug, cl.name as club_name, cl.logo_id as club_logo,
            co.id as community_id, co.slug as community_slug, co.name as community_name,
@@ -151,7 +162,12 @@ export function eventVisible(tx: Tx, user: SessionUser) {
 
 export function toEvent(r: EventRow, user: SessionUser): EventItem {
   const online = r.location_type === "online";
-  const addressVisible = !online && (r.venue_status === "official" || r.venue_status === "approved");
+  const hybrid = r.location_type === "hybrid";
+  // Who may see the exact place and the join link: registered attendees, organisers, the event's adult
+  // supervisor and staff. A club's official venue is its public business address and stays public.
+  const insider = r.registered || r.can_manage || r.supervisor_id === user.id || isStaff(user);
+  const venueApproved = !online && (r.venue_status === "official" || r.venue_status === "approved");
+  const addressVisible = venueApproved && (r.venue_status === "official" || insider);
   const full = r.max_participants !== null && r.participant_count >= r.max_participants;
   const past = r.starts_at.getTime() < Date.now();
   let reason: string | null = null;
@@ -169,18 +185,23 @@ export function toEvent(r: EventRow, user: SessionUser): EventItem {
     venueName: r.venue_name,
     address: addressVisible ? r.address : null,
     addressNote: online
-      ? r.registered || r.can_manage ? "Only participants and organisers see this link." : "The link to join is shown once you register."
+      ? insider ? "Only participants and organisers see this link." : "The link to join is shown once you register."
       : addressVisible
-      ? r.venue_status === "official" ? "Official verified venue of the club" : "Venue approved by TOGETHER"
-      : r.club_id ? "The address is shown once TOGETHER has approved this venue." : "Community events only show public meeting points by name and city.",
+      ? r.venue_status === "official" ? "Official verified venue of the club" : "Venue approved by TOGETHER. Only participants and organisers see it."
+      : venueApproved
+      ? "The exact address is shown to participants once you register."
+      : r.venue_status === "pending" ? "The address is shown once TOGETHER has approved this venue." : "Only the public meeting point's name and city are shown.",
     city: r.city,
     online,
-    onlineUrl: online && (r.registered || r.can_manage) ? r.online_url : null,
+    onlineUrl: (online || hybrid) && insider ? r.online_url : null,
+    hybrid,
+    venueKind: r.venue_kind,
     coverUrl: mediaUrl(r.cover_id),
     maxParticipants: r.max_participants,
     participantCount: r.participant_count,
     rules: r.rules,
     agePolicy: r.age_policy,
+    requiresVerification: r.requires_verification,
     status: r.status,
     category,
     club: r.club_id ? { id: r.club_id, slug: r.club_slug!, name: r.club_name!, logoUrl: mediaUrl(r.club_logo) } : null,

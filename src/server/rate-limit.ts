@@ -47,6 +47,14 @@ export const LIMITS = {
   invite: { limit: 60, windowSec: 3600 },
   manage: { limit: 300, windowSec: 3600 },
   settings: { limit: 120, windowSec: 600 },
+  appeal: { limit: 10, windowSec: 86400 },
+  verification: { limit: 10, windowSec: 3600 },
+  purchase: { limit: 30, windowSec: 600 },
+  questClaim: { limit: 40, windowSec: 600 },
+  feedback: { limit: 4, windowSec: 600 },
+  feedbackDay: { limit: 12, windowSec: 86400 },
+  assistant: { limit: 20, windowSec: 600 },
+  assistantDay: { limit: 200, windowSec: 86400 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

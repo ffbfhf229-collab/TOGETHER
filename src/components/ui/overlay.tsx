@@ -101,7 +101,7 @@ export function Modal({
         {open && (
           <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
             <motion.div
-              className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-[3px]"
+              className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-[6px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -124,11 +124,11 @@ export function Modal({
                 className,
               )}
             >
-              <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong sm:hidden" />
+              <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />
               {title !== undefined && (
                 <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-3 pb-2 sm:px-6 sm:pt-5">
                   <div className="min-w-0 pt-1.5">
-                    <h2 id={titleId} className="text-title-2 font-semibold">{title}</h2>
+                    <h2 id={titleId} className="text-title-2">{title}</h2>
                     {description && <p className="mt-1 text-callout text-fg-2">{description}</p>}
                   </div>
                   <IconButton label="Close" onClick={onClose} className="-mr-2" tooltip={false}><X /></IconButton>
@@ -184,7 +184,7 @@ export type MenuItem = { label: ReactNode; icon?: ReactNode; onSelect: () => voi
  * keys, Home and End move through the items; Escape closes and returns focus
  * to the trigger.
  */
-export function Menu({ trigger, items, align = "end", side = "bottom", className, label }: { trigger: (props: { onClick: () => void; onKeyDown: (e: ReactKeyboardEvent) => void; "aria-expanded": boolean; "aria-haspopup": "menu" }) => ReactNode; items: MenuItem[]; align?: "start" | "end"; side?: "top" | "bottom"; className?: string; label?: string }) {
+export function Menu({ trigger, items, align = "end", side = "bottom", className, label, header, footer }: { trigger: (props: { onClick: () => void; onKeyDown: (e: ReactKeyboardEvent) => void; "aria-expanded": boolean; "aria-haspopup": "menu" }) => ReactNode; items: MenuItem[]; align?: "start" | "end"; side?: "top" | "bottom"; className?: string; label?: string; header?: ReactNode; footer?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -245,17 +245,15 @@ export function Menu({ trigger, items, align = "end", side = "bottom", className
       <AnimatePresence>
         {open && (
           <motion.div
-            ref={list}
-            role="menu"
-            aria-label={label}
-            onKeyDown={onListKey}
             initial={{ opacity: 0, y: side === "top" ? 4 : -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
             transition={{ type: "spring", stiffness: 650, damping: 40 }}
             style={{ transformOrigin: `${side === "top" ? "bottom" : "top"} ${align === "end" ? "right" : "left"}` }}
-            className={cn("glass-panel glass-strong absolute z-50 min-w-52 overflow-hidden rounded-[16px] p-1 text-fg", side === "top" ? "bottom-full mb-2" : "mt-2", align === "end" ? "right-0" : "left-0")}
+            className={cn("glass-panel glass-strong absolute z-50 min-w-56 rounded-[18px] p-1.5 text-fg", side === "top" ? "bottom-full mb-2" : "mt-2", align === "end" ? "right-0" : "left-0")}
           >
+            {header}
+            <div ref={list} role="menu" aria-label={label} onKeyDown={onListKey}>
             {visible.map((item, i) => (
               <button
                 key={i}
@@ -267,7 +265,7 @@ export function Menu({ trigger, items, align = "end", side = "bottom", className
                   item.onSelect();
                 }}
                 className={cn(
-                  "flex h-9 w-full items-center gap-2.5 rounded-[11px] px-2.5 text-left text-callout font-medium outline-none transition-colors duration-100 hover:bg-[color-mix(in_srgb,var(--fg)_7%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)] pointer-coarse:h-11 [&_svg]:size-[17px] [&_svg]:shrink-0",
+                  "flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-callout font-medium outline-none transition-colors duration-100 hover:bg-[color-mix(in_srgb,var(--fg)_7%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)] pointer-coarse:h-11 [&_svg]:size-[17px] [&_svg]:shrink-0",
                   item.danger ? "text-danger" : "text-fg [&_svg]:text-fg-2",
                 )}
               >
@@ -276,6 +274,8 @@ export function Menu({ trigger, items, align = "end", side = "bottom", className
                 {item.hint && <span className="text-micro text-fg-3">{item.hint}</span>}
               </button>
             ))}
+            </div>
+            {footer}
           </motion.div>
         )}
       </AnimatePresence>

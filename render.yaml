@@ -54,41 +54,37 @@ services:
         # Generate a new key only for a new installation with no existing data.
         sync: false
 
-      # ── Uploads: S3-compatible bucket (DEPLOY_RENDER.md → 3) ───────────────
-      # For a strict €0 budget, do NOT enable R2: it has usage billing.
-      # Use a verified no-card Free bucket (e.g. Neon Object Storage), and
-      # verify its real S3 compatibility with the startup storage check.
-      # Render's disk is wiped on every deploy and restart; uploads must not live there.
-      - key: STORAGE_DRIVER
-        value: s3
-      - key: S3_ENDPOINT
+      # Firebase Authentication Spark: all credentials stay on the server.
+      - key: AUTH_PROVIDER
+        value: firebase
+      - key: FIREBASE_PROJECT_ID
         sync: false
-      - key: S3_REGION
+      - key: FIREBASE_API_KEY
         sync: false
-      - key: S3_BUCKET
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
-      - key: S3_FORCE_PATH_STYLE
-        value: "true"
 
-      # ── E-mail: Brevo SMTP on port 2525 (DEPLOY_RENDER.md → 4) ─────────────
-      # Render's free plan blocks the usual SMTP ports 25, 465 and 587.
-      - key: SMTP_HOST
+      # Cloudinary Free: authenticated assets behind /api/media authorization.
+      - key: STORAGE_DRIVER
+        value: cloudinary
+      - key: CLOUDINARY_CLOUD_NAME
         sync: false
-      - key: SMTP_PORT
-        value: "2525"
-      - key: SMTP_USER
+      - key: CLOUDINARY_API_KEY
         sync: false
-      - key: SMTP_PASS
+      - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: MAIL_FROM
-        sync: false
-      - key: SMTP_REQUIRE_TLS
-        value: "true"
-      # Payments stay unconfigured for the strictly zero-cost deployment.
+      # Firebase sends verification/reset emails; no Brevo/SMTP credentials.
+
+      # ── Payments (optional; DEPLOY_RENDER.md → Payments) ────────────────────
+      # The owner's Stripe Products (identifiers, not secrets). On their own they
+      # sell nothing: a plan goes on sale only once STRIPE_SECRET_KEY,
+      # STRIPE_WEBHOOK_SECRET and that plan's STRIPE_PRICE_* are set in
+      # Render → Environment and Stripe confirms the Price. Until then every
+      # member is on FREE.
+      - key: STRIPE_PRODUCT_PREMIUM
+        value: prod_VpP9YJqJHnrvP9
+      - key: STRIPE_PRODUCT_CLUB
+        value: prod_VpP9IYrhvi4Gli
 
       # ── Legal notice / privacy policy ──────────────────────────────────────
       - key: OPERATOR_NAME

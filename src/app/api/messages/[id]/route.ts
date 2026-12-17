@@ -1,4 +1,5 @@
 import { handler } from "@/server/api";
+import { withSafetyRecords } from "@/server/trust";
 import { publish } from "@/server/realtime";
 import { notFound, forbidden } from "@/server/errors";
 import { isStaff } from "@/server/auth";
@@ -15,7 +16,7 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db }) => {
 
 /** Edit your own text message (first few minutes only). */
 export const PATCH = handler({ auth: "member", body: messageEditSchema, limit: "messageEdit" }, async ({ params, user, db, body }) => {
-  const message = await db((tx) => editMessage(tx, user, params.id, body.body));
+  const message = await withSafetyRecords(() => db((tx) => editMessage(tx, user, params.id, body.body)));
   return { message };
 });
 

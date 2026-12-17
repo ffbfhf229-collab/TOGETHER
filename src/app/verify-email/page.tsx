@@ -3,6 +3,7 @@ import { getSessionUser } from "@/server/auth";
 import { mailConfigured } from "@/server/mail";
 import { Providers } from "@/components/providers";
 import { VerifyEmailView } from "./view";
+import { firebaseEnabled } from '@/server/firebase';
 
 export const metadata: Metadata = { title: "Verify your e-mail" };
 
@@ -19,7 +20,8 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
         token={token ?? ""}
         justSent={sent === "1"}
         me={user ? { email: user.email, verified: user.emailVerified, onboarded: user.onboarded } : null}
-        mailConfigured={mailConfigured()}
+        mailConfigured={firebaseEnabled() || mailConfigured()}
+        firebase={firebaseEnabled()}
       />
     </Providers>
   );

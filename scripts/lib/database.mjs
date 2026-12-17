@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import postgres from "postgres";
 import { APP_DIR, APP_ROLE, adminDatabaseUrl, appDatabaseUrl, dataDir } from "./env.mjs";
+import { importPlacesIfNeeded } from "./places.mjs";
 
 const MIGRATIONS_DIR = path.join(APP_DIR, "db", "migrations");
 export { APP_ROLE };
@@ -193,6 +194,8 @@ export async function migrate(env, { log = () => {} } = {}) {
       applied.push(file);
       log(`applied ${file}`);
     }
+
+    await importPlacesIfNeeded(sql, log);
 
     const [check] = await sql`select rolsuper, rolbypassrls from pg_roles where rolname = ${APP_ROLE}`;
     if (check.rolsuper || check.rolbypassrls) {

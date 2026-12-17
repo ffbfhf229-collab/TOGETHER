@@ -1,10 +1,10 @@
 import { handler } from "@/server/api";
 import { postsThisWeek } from "@/server/posts";
-import { PLANS } from "@/lib/constants";
+import { postsPerWeek } from "@/lib/constants";
 
 export const GET = handler({ auth: "member" }, async ({ user, db }) => {
   const week = await db((tx) => postsThisWeek(tx, user.id));
-  const limit = PLANS[user.plan].postsPerWeek;
+  const limit = postsPerWeek(user.plan);
   return {
     plan: user.plan,
     used: week.n,

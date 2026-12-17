@@ -4,7 +4,7 @@ import type { Tx } from "./db";
 import type { SessionUser } from "./auth";
 import { mediaUrl } from "./storage";
 import type { Post, Interest } from "@/lib/types";
-import { TEAM_POST_TYPES, type FeedKind, type Plan, type PostType } from "@/lib/constants";
+import { TEAM_POST_TYPES, type FeedKind, type Plan, type PostType, type QuestionCategory } from "@/lib/constants";
 
 export type Viewer = { id: string; isMinor: boolean; age: number };
 export const viewerOf = (u: SessionUser): Viewer => ({ id: u.id, isMinor: u.isMinor, age: u.age });
@@ -51,6 +51,8 @@ export function visiblePostFilter(tx: Tx, v: Viewer): Fragment {
 }
 
 type PostRow = {
+  question_category: QuestionCategory | null;
+  accepted_comment_id: string | null;
   id: string;
   type: PostType;
   title: string | null;
@@ -106,7 +108,7 @@ export async function selectPosts(
   opts: { where?: Fragment; orderBy?: Fragment; limit?: number; offset?: number; joinExtra?: Fragment },
 ): Promise<Post[]> {
   const rows = await tx<PostRow[]>`
-    select p.id, p.type, p.title, p.body, p.tags, p.created_at, p.status, p.visibility,
+    select p.id, p.type, p.title, p.body, p.tags, p.created_at, p.status, p.visibility, p.question_category, p.accepted_comment_id,
            case when p.author_id = ${v.id} or coalesce(ps.show_city, true) then p.city end as city,
            coalesce(p.promoted_until > now(), false) as promoted,
            p.author_id, p.author_is_minor, pr.nickname, pr.avatar_id, m.plan as author_plan, m.role as author_role,
@@ -192,6 +194,7 @@ function toPost(r: PostRow, v: Viewer): Post {
       canApply: isTeam && !isAuthor && r.status === "active" && (!r.application || r.application === "withdrawn") && ageOk && !full && r.author_is_minor === v.isMinor,
     },
     conversationId: r.conversation_id,
+    question: r.type === "question" ? { category: r.question_category ?? "other", acceptedCommentId: r.accepted_comment_id } : null,
   };
 }
 

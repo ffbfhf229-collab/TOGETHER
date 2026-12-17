@@ -50,9 +50,9 @@ function Pill() {
   return (
     <Link
       href="/friends"
-      className="glass-panel glass-dark fixed right-4 bottom-[calc(var(--dock)+10px)] z-40 flex items-center gap-2 rounded-full px-4 py-2.5 text-callout font-semibold text-white transition hover:scale-[1.02] lg:bottom-6"
+      className="glass-panel glass-dark fixed right-4 bottom-[var(--float)] z-40 flex items-center gap-2 rounded-full px-4 py-2.5 text-callout font-semibold text-white transition hover:scale-[1.02] lg:bottom-6"
     >
-      {matched ? <Sparkles className="size-4 text-accent-2" /> : <Globe2 className="size-4 animate-spin [animation-duration:4s]" />}
+      {matched ? <Sparkles className="size-4 text-accent" /> : <Globe2 className="size-4 icon-loading" />}
       {matched ? "It's a match! Say hi" : "Searching for a friend…"}
     </Link>
   );

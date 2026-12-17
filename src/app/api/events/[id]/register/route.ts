@@ -1,6 +1,7 @@
 import { handler, requireGuardianConsent } from "@/server/api";
 import { eventSelect, eventVisible, toEvent, type EventRow } from "@/server/groups";
 import { notify } from "@/server/notify";
+import { assertVerifiedParticipant } from "@/server/verification";
 import { notFound, badRequest, conflict } from "@/server/errors";
 
 export const POST = handler({ auth: "member", limit: "apply" }, async ({ params, user, db }) => {
@@ -13,6 +14,14 @@ export const POST = handler({ auth: "member", limit: "apply" }, async ({ params,
     const ev = toEvent(r, user);
     if (ev.viewer.registered) return { event: ev };
     if (!ev.viewer.canRegister) throw badRequest(ev.viewer.reason ?? "You can't register for this event.");
+    const [gate] = await tx<{ requires_verification: boolean; age_policy: string; community_id: string | null; location_type: string }[]>`
+      select requires_verification, age_policy, community_id, location_type from public.events where id = ${r.id}`;
+    // Community meetups in person always need attendees approved for offline activities,
+    // including events created before this rule existed.
+    const offlineCommunity = !!gate?.community_id && gate.location_type !== "online";
+    if (gate?.requires_verification || offlineCommunity) {
+      await assertVerifiedParticipant(tx, user, { adultsOnly: gate.age_policy === "adults_only", minorsOnly: gate.age_policy === "minors_only" });
+    }
     try {
       await tx.savepoint((sp) => sp`
         insert into public.event_participants (event_id, user_id, status) values (${r.id}, ${user.id}, 'registered')

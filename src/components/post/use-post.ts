@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { playSound } from "@/lib/sound";
 import { api } from "@/lib/client";
 import { useToast } from "../ui/toast";
 import type { Post } from "@/lib/types";
@@ -27,6 +28,7 @@ export function usePost(initial: Post, onGone?: (id: string) => void) {
       setPost((p) => shift(p, liked));
       try {
         const r = await api<{ liked: boolean; likes: number }>(`/api/posts/${post.id}/like`, { method: liked ? "POST" : "DELETE" });
+        if (r.liked) playSound("interaction");
         setPost((p) => ({ ...p, viewer: { ...p.viewer, liked: r.liked }, counts: { ...p.counts, likes: r.likes } }));
       } catch (e) {
         setPost((p) => shift(p, !liked));

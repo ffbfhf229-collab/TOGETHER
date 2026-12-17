@@ -1,5 +1,6 @@
 /** Shapes returned by the API (shared by server and browser). */
-import type { Plan, PostType, ClubStatus, AgePolicy, Availability, Goal } from "./constants";
+import type { Equipped } from "./shop";
+import type { Plan, PostType, ClubStatus, AgePolicy, Availability, Goal, QuestionCategory } from "./constants";
 
 export type Interest = { id: string; name: string; icon: string; color: string };
 
@@ -75,6 +76,8 @@ export type Post = {
     canApply: boolean;
   };
   conversationId: string | null;
+  /** Questions only: the subject, and the answer the asker accepted. */
+  question?: { category: QuestionCategory; acceptedCommentId: string | null } | null;
 };
 
 export type Comment = {
@@ -85,6 +88,8 @@ export type Comment = {
   createdAt: string;
   author: UserMini;
   canDelete: boolean;
+  likes?: number;
+  liked?: boolean;
 };
 
 export type Application = {
@@ -130,6 +135,8 @@ export type Profile = {
   sections: { clubs: boolean; events: boolean };
   pinnedPostId: string | null;
   counts: { posts: number; friends: number; followers: number; following: number };
+  /** Shop cosmetics this member shows on their profile. */
+  equipped: Equipped;
   relation: Relation;
   online: boolean | null;
 };
@@ -248,11 +255,17 @@ export type EventItem = {
   online: boolean;
   /** The meeting link: only for registered participants and organisers. */
   onlineUrl: string | null;
+  /** Takes place at a venue and online. */
+  hybrid?: boolean;
+  /** The kind of public venue (park, café, sports facility, …). */
+  venueKind?: string | null;
   coverUrl: string | null;
   maxParticipants: number | null;
   participantCount: number;
   rules: string;
   agePolicy: AgePolicy;
+  /** Only verified participants may register. */
+  requiresVerification?: boolean;
   status: "scheduled" | "cancelled" | "removed";
   category: Interest | null;
   club: { id: string; slug: string; name: string; logoUrl: string | null } | null;
@@ -273,6 +286,14 @@ export type CommunitySummary = {
   status: "active" | "suspended";
   myRole: "owner" | "moderator" | "member" | null;
   myStatus: "active" | "pending" | "banned" | null;
+  /** online: no place at all; offline/hybrid: meets in person, verified members only. */
+  activityType?: "online" | "offline" | "hybrid";
+  language?: string | null;
+  countryCode?: string | null;
+  city?: string | null;
+  cityId?: number | null;
+  schedule?: { frequency: "weekly" | "biweekly" | "monthly"; weekday: number; time: string } | null;
+  postPolicy?: "members" | "moderators";
 };
 
 export type Channel = { id: string; name: string; kind: "text" | "voice" | "announcements"; topic: string; conversationId: string | null; unread: number; voiceCount: number };

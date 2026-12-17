@@ -23,7 +23,7 @@ const patchSchema = z.object({
 
 export const PATCH = handler({ auth: "member", body: patchSchema }, async ({ params, user, db, body }) => {
   if (body.title || body.body) {
-    await checkText(`${body.title ?? ""}\n${body.body ?? ""}`, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt });
+    await checkText(`${body.title ?? ""}\n${body.body ?? ""}`, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id });
   }
   await db(async (tx) => {
     const [p] = await tx`select author_id, status from public.posts where id = ${params.id}`;

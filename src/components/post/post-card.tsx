@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
-import { Bookmark, CircleHelp, Hash, Heart, MapPin, MessageCircle, Megaphone, Send, ShieldCheck, Lock, Sparkles, Users } from "lucide-react";
-import { Avatar, Badge, InterestPill, PlanBadge, StaffBadge } from "../ui/core";
+import { Bookmark, CheckCircle2, CircleHelp, Hash, Heart, MapPin, MessageCircle, Megaphone, Send, ShieldCheck, Lock, Sparkles, Users } from "lucide-react";
+import { Avatar, Badge, InterestPill, PlanBadge, StaffBadge, buttonStyles } from "../ui/core";
+import { MemberName } from "../cosmetics/avatar";
 import { ShareDialog } from "../share";
 import { cn } from "@/lib/cn";
 import { compact, timeAgo } from "@/lib/format";
-import { POST_TYPES, TEAM_POST_TYPES } from "@/lib/constants";
+import { POST_TYPES, QUESTION_CATEGORIES, TEAM_POST_TYPES } from "@/lib/constants";
 import type { Post, RecommendationReason } from "@/lib/types";
 import { usePost, type PostCtl } from "./use-post";
 import { PostMedia } from "./media";
@@ -23,13 +23,13 @@ export function PostCard({ post, onGone, className }: { post: Post; onGone?: (id
 
 export function PostBadges({ post, dark }: { post: Post; dark?: boolean }) {
   const team = TEAM_POST_TYPES.includes(post.type);
-  const chip = cn("inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide uppercase [&_svg]:size-3", dark ? "bg-white/15 text-white backdrop-blur" : "bg-surface-2 text-fg-2");
+  const chip = cn("inline-flex h-6 items-center gap-1 rounded-full px-2 text-micro font-semibold [&_svg]:size-3", dark ? "bg-white/15 text-white backdrop-blur" : "bg-surface-2 text-fg-2");
   return (
     <>
       {post.promoted && <span className={cn(chip, dark ? "bg-accent/80" : "bg-accent-soft text-accent")}>Promoted</span>}
       {team && <span className={cn(chip, dark ? "bg-success/80" : "bg-success-soft text-success")}><Users />{POST_TYPES[post.type].label}</span>}
       {(post.type === "club_announcement" || post.type === "community_announcement") && <span className={chip}><Megaphone />Announcement</span>}
-      {post.type === "question" && <span className={cn(chip, dark ? "bg-accent/70" : "bg-accent-soft text-accent")}><CircleHelp />Question</span>}
+      {post.type === "question" && <span className={cn(chip, dark ? "bg-accent/70" : "bg-accent-soft text-accent")}><CircleHelp />{QUESTION_CATEGORIES[post.question?.category ?? "other"]}</span>}
       {post.status === "closed" && <span className={chip}><Lock />Closed</span>}
     </>
   );
@@ -64,22 +64,22 @@ export function PostCardView({ ctl, className, detail }: { ctl: PostCtl; classNa
   );
 
   return (
-    <article className={cn("lift surface relative overflow-hidden rounded-[var(--radius-card)] p-4 sm:p-5", className)}>
+    <article className={cn("feed-card relative px-4 py-5 sm:px-5", className)}>
       {announcement ? (
         <AnnouncementStrip post={post} />
       ) : (
         post.recommendation && !detail && <WhyThis reason={post.recommendation} />
       )}
       <header className="flex items-start gap-3">
-        <Link href={`/u/${post.author.nickname}`} className="shrink-0 rounded-full"><Avatar src={post.author.avatarUrl} name={post.author.nickname} size={40} /></Link>
+        <Link href={`/u/${post.author.nickname}`} className="shrink-0 rounded-full"><Avatar src={post.author.avatarUrl} name={post.author.nickname} size={42} userId={post.author.id} /></Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Link href={`/u/${post.author.nickname}`} className="truncate rounded-[4px] text-body font-semibold hover:underline">{post.author.nickname}</Link>
+            <Link href={`/u/${post.author.nickname}`} className="tap truncate rounded-[4px] text-body font-semibold hover:underline"><MemberName userId={post.author.id}>{post.author.nickname}</MemberName></Link>
             <PlanBadge plan={post.author.plan} />
             <StaffBadge role={post.author.role} />
           </div>
           <p className="flex flex-wrap items-center gap-x-1.5 text-caption text-fg-3">
-            <Link href={`/post/${post.id}`} className="rounded-[4px] hover:underline">{timeAgo(post.createdAt)}</Link>
+            <Link href={`/post/${post.id}`} className="tap rounded-[4px] hover:underline">{timeAgo(post.createdAt)}</Link>
             {post.city && <><span aria-hidden>·</span><span className="inline-flex items-center gap-0.5"><MapPin className="size-3" />{post.city}</span></>}
             {post.visibility !== "everyone" && <><span aria-hidden>·</span><span>{post.visibility === "friends" ? "Friends" : "Only me"}</span></>}
           </p>
@@ -98,12 +98,15 @@ export function PostCardView({ ctl, className, detail }: { ctl: PostCtl; classNa
       )}
 
       {question ? (
-        <div className="mt-3 rounded-[16px] border border-[color-mix(in_srgb,var(--accent)_22%,transparent)] bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] p-4">
-          <p className="text-overline-label flex items-center gap-1.5 text-accent"><CircleHelp className="size-3.5" /> Question</p>
-          {post.title && <h3 className="mt-2 text-title-2 font-semibold">{post.title}</h3>}
+        <div className="mt-3">
+          <p className="flex items-center gap-1.5 text-caption font-semibold text-accent">
+            <CircleHelp className="size-4" /> Question · {QUESTION_CATEGORIES[post.question?.category ?? "other"]}
+            {post.question?.acceptedCommentId && <span className="ml-1.5 inline-flex items-center gap-1 text-success"><CheckCircle2 className="size-4" /> Solved</span>}
+          </p>
+          {post.title && <h3 className="mt-1.5 text-title-2 font-bold">{post.title}</h3>}
           {body}
           {!detail && (
-            <button type="button" onClick={() => setComments(true)} className="press mt-4 inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-3 text-callout font-semibold shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 [&_svg]:size-4 [&_svg]:text-accent">
+            <button type="button" onClick={() => setComments(true)} className={cn(buttonStyles({ variant: "secondary", size: "sm" }), "mt-4")}>
               <MessageCircle />
               {post.counts.comments ? `${compact(post.counts.comments)} ${post.counts.comments === 1 ? "answer" : "answers"} · Add yours` : "Be the first to answer"}
             </button>
@@ -111,7 +114,7 @@ export function PostCardView({ ctl, className, detail }: { ctl: PostCtl; classNa
         </div>
       ) : (
         <>
-          {post.title && <h3 className={cn("mt-3 leading-snug font-semibold", team ? "text-title-2" : "text-title-3")}>{post.title}</h3>}
+          {post.title && <h3 className={cn("mt-3 leading-snug font-semibold", team ? "text-title-2 font-bold" : "text-title-3")}>{post.title}</h3>}
           {body}
         </>
       )}
@@ -121,7 +124,7 @@ export function PostCardView({ ctl, className, detail }: { ctl: PostCtl; classNa
       {hasMedia && <div className="mt-3"><PostMedia media={post.media} onDoubleTap={() => !post.viewer.liked && ctl.toggleLike()} /></div>}
       {team && <TeamPanel ctl={ctl} />}
 
-      <footer className="mt-3 -mb-1.5 flex items-center gap-0.5 border-t border-line pt-1.5">
+      <footer className="mt-3 -mr-2.5 -mb-2 -ml-2.5 flex items-center gap-1">
         <ActionButton label="Like" active={post.viewer.liked} onClick={ctl.toggleLike} count={post.counts.likes} activeClass="text-danger">
           <LikeIcon liked={post.viewer.liked} />
         </ActionButton>
@@ -170,14 +173,10 @@ function AnnouncementStrip({ post }: { post: Post }) {
   const href = club ? `/clubs/${club.slug}` : `/communities/${post.community!.slug}`;
   const name = club ? club.name : post.community!.name;
   return (
-    <Link href={href} className="-mx-4 -mt-4 mb-4 flex items-center gap-2.5 border-b border-line bg-[color-mix(in_srgb,var(--surface-2)_60%,transparent)] px-4 py-2.5 transition-colors hover:bg-surface-2 sm:-mx-5 sm:-mt-5 sm:px-5">
-      <span className="flex size-7 items-center justify-center rounded-[9px] bg-accent-soft text-accent [&_svg]:size-3.5"><Megaphone /></span>
-      <span className="min-w-0 flex-1 truncate text-caption">
-        <span className="font-semibold text-fg">Announcement</span>
-        <span className="text-fg-3"> · </span>
-        <span className="font-medium text-fg-2">{name}</span>
-      </span>
-      {club ? <ShieldCheck className="size-4 shrink-0 text-success" aria-label="Verified club" /> : <Hash className="size-4 shrink-0 text-fg-3" aria-hidden />}
+    <Link href={href} className="mb-3 flex items-center gap-2 text-caption text-fg-3 transition-colors hover:text-fg">
+      <Megaphone className="size-4 shrink-0 text-accent" />
+      <span className="min-w-0 truncate"><span className="font-semibold text-fg">{name}</span> announced</span>
+      {club && <ShieldCheck className="size-4 shrink-0 text-success" aria-label="Verified club" />}
     </Link>
   );
 }
@@ -188,13 +187,13 @@ function TeamPanel({ ctl }: { ctl: PostCtl }) {
   const spots = post.team?.spots ?? null;
   const filled = Math.min(post.counts.accepted, spots ?? post.counts.accepted);
   return (
-    <div className="mt-3 overflow-hidden rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--surface-2)_55%,transparent)]">
-      <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
-        <span className="flex size-6 items-center justify-center rounded-[8px] bg-success-soft text-success [&_svg]:size-3.5"><Users /></span>
-        <span className="text-caption font-semibold">{POST_TYPES[post.type].label}</span>
-        {post.status === "closed" && <span className="ml-auto text-micro font-medium text-fg-3">Closed</span>}
-      </div>
-      <div className="space-y-3 p-3.5">
+    <div className="mt-3 rounded-field bg-[color-mix(in_srgb,var(--fg)_4%,transparent)] p-4">
+      <p className="mb-3 flex items-center gap-2 text-caption font-semibold">
+        <Users className="size-4 text-success" />
+        {POST_TYPES[post.type].label}
+        {post.status === "closed" && <span className="ml-auto font-medium text-fg-3">Closed</span>}
+      </p>
+      <div className="space-y-3">
         <TeamFacts post={post} />
         {spots !== null && spots > 0 && (
           <div>
@@ -214,32 +213,11 @@ function TeamPanel({ ctl }: { ctl: PostCtl }) {
   );
 }
 
-/** Heart with a spring pop and a small particle burst when liked. */
+/** A quiet outline-to-solid state; motion comes from the shared icon system. */
 export function LikeIcon({ liked, className = "size-5" }: { liked: boolean; className?: string }) {
   return (
-    <span className="relative inline-flex">
-      <AnimatePresence>
-        {liked && (
-          <motion.span key="burst" aria-hidden className="pointer-events-none absolute inset-0" initial={{ opacity: 1 }} animate={{ opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, delay: 0.15 }}>
-            <motion.span className="absolute inset-[-6px] rounded-full border-2 border-danger" initial={{ scale: 0.3, opacity: 0.9 }} animate={{ scale: 1.5, opacity: 0 }} transition={{ duration: 0.5, ease: "easeOut" }} />
-            {[0, 1, 2, 3, 4, 5].map((i) => {
-              const a = (i / 6) * Math.PI * 2;
-              return (
-                <motion.span
-                  key={i}
-                  className="absolute top-1/2 left-1/2 size-1.5 -translate-1/2 rounded-full bg-danger"
-                  initial={{ x: 0, y: 0, scale: 1 }}
-                  animate={{ x: Math.cos(a) * 16, y: Math.sin(a) * 16, scale: 0 }}
-                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                />
-              );
-            })}
-          </motion.span>
-        )}
-      </AnimatePresence>
-      <motion.span key={String(liked)} initial={{ scale: liked ? 0.4 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 12 }} className="inline-flex">
-        <Heart className={className} fill={liked ? "currentColor" : "none"} />
-      </motion.span>
+    <span className="relative inline-flex" data-icon-active={liked || undefined}>
+      <Heart className={className} fill={liked ? "currentColor" : "none"} />
     </span>
   );
 }
@@ -247,7 +225,7 @@ export function LikeIcon({ liked, className = "size-5" }: { liked: boolean; clas
 function ActionButton({ label, onClick, count, active, activeClass, hidden, children }: { label: string; onClick: () => void; count?: number; active?: boolean; activeClass?: string; hidden?: boolean; children: React.ReactNode }) {
   if (hidden) return null;
   return (
-    <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} className={cn("flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-callout font-medium text-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] hover:text-fg active:scale-95 pointer-coarse:h-11 [&_svg]:size-[19px]", active && activeClass)}>
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} className={cn("flex h-9 items-center gap-1.5 rounded-full px-2.5 text-callout font-medium text-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] hover:text-fg active:scale-95 pointer-coarse:h-11 [&_svg]:size-[19px]", active && activeClass)}>
       {children}
       {count !== undefined && count > 0 && <span>{compact(count)}</span>}
     </button>

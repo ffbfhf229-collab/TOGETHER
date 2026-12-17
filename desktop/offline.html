@@ -1,30 +1,44 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'" />
-<title>TOGETHER · Can't connect</title>
-<style>
-  html, body { margin: 0; height: 100%; background: #07080d; color: #f4f5f8; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; box-sizing: border-box;
-    background: radial-gradient(80% 60% at 50% 0%, rgba(124, 92, 255, 0.18), transparent 70%); }
-  img { width: 64px; height: 64px; border-radius: 18px; opacity: 0.9; }
-  h1 { margin: 6px 0 0; font-size: 22px; font-weight: 650; }
-  p { margin: 0; max-width: 420px; line-height: 1.5; color: rgba(244,245,248,0.65); font-size: 14px; }
-  code { color: rgba(244,245,248,0.85); }
-  button { margin-top: 10px; height: 40px; padding: 0 22px; border: 0; border-radius: 999px; font: inherit; font-weight: 600; color: #fff; cursor: pointer;
-    background: linear-gradient(135deg, #4c7dff, #8b6cff); box-shadow: 0 10px 28px -12px rgba(76,125,255,0.8); }
-  button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-</style>
-</head>
-<body>
-  <main>
-    <img src="build/icon.png" alt="" />
-    <h1>Can't reach TOGETHER</h1>
-    <p>Check your internet connection. TOGETHER needs to be online to load your feed, messages and groups.</p>
-    <p><code id="where"></code></p>
-    <button id="retry" type="button">Try again</button>
-  </main>
-  <script src="offline.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'" />
+    <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)" />
+    <title>TOGETHER · Can't connect</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #f6f7f8; --fg: #14161a; --fg-2: #4c525c; --focus: #4d10e6; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0e0f12; --fg: #f2f4f7; --fg-2: #b3b9c4; --focus: #b9a0ff; } }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid; align-content: center; justify-items: start; gap: 12px;
+        width: min(100% - 48px, 460px); margin-inline: auto;
+        background: var(--bg); color: var(--fg);
+        font: 16px/1.55 "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      img { width: 72px; height: 72px; border-radius: 18px;  }
+      h1 { margin: 14px 0 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; }
+      p { margin: 0; color: var(--fg-2); }
+      code { font-size: 13px; overflow-wrap: anywhere; }
+      button {
+        margin-top: 14px; height: 46px; padding: 0 22px; border: 0; border-radius: 12px;
+        background: #5a14fb; color: #ffffff; font: inherit; font-weight: 650; cursor: pointer;
+      }
+      button:hover { background: #6a2bff; }
+      button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main style="display: contents">
+      <img src="build/icon.png" alt="" />
+      <h1>Can’t reach TOGETHER</h1>
+      <p>Check your internet connection, then try again. Your account and messages are safe on the server.</p>
+      <p><code id="where"></code></p>
+      <button id="retry" type="button">Try again</button>
+    </main>
+    <script src="offline.js"></script>
+  </body>
 </html>

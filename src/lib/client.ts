@@ -16,12 +16,13 @@ type Init = { method?: string; body?: unknown; signal?: AbortSignal };
 
 export async function api<T = unknown>(path: string, init: Init = {}): Promise<T> {
   const hasBody = init.body !== undefined;
+  const form = init.body instanceof FormData ? init.body : null;
   let res: Response;
   try {
     res = await fetch(path, {
       method: init.method ?? (hasBody ? "POST" : "GET"),
-      headers: hasBody ? { "Content-Type": "application/json" } : undefined,
-      body: hasBody ? JSON.stringify(init.body) : undefined,
+      headers: hasBody && !form ? { "Content-Type": "application/json" } : undefined,
+      body: form ?? (hasBody ? JSON.stringify(init.body) : undefined),
       signal: init.signal,
       credentials: "same-origin",
       cache: "no-store",

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BadgeCheck, FileCheck2, Info, ShieldCheck } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
 import { Button, Card, Input, Notice, Select, Textarea } from "@/components/ui/core";
-import { CountrySelect, DocumentUpload, ImageDrop, useInterests } from "@/components/pickers";
+import { CityPicker, CountrySelect, DocumentUpload, ImageDrop, useInterests } from "@/components/pickers";
 import { ScheduleEditor } from "@/components/groups";
 import { useUser } from "@/components/providers";
 import { useToast } from "@/components/ui/toast";
@@ -20,7 +20,7 @@ export default function ApplyClubPage() {
   const toast = useToast();
   const interests = useInterests();
   const [f, setF] = useState({
-    name: "", categoryId: "", description: "", city: "", countryCode: "", venueName: "", venueAddress: "", contactEmail: me.email, contactPhone: "", website: "",
+    name: "", categoryId: "", description: "", city: "", cityId: null as number | null, countryCode: "", venueName: "", venueAddress: "", contactEmail: me.email, contactPhone: "", website: "",
     organizationName: "", organizationType: "registered_association", registrationNumber: "", ownerLegalName: "", ownerRole: "", ownerPhone: "", existenceProofUrl: "",
   });
   const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
@@ -37,7 +37,7 @@ export default function ApplyClubPage() {
   if (me.isMinor) {
     return (
       <>
-        <PageHeader title="Register a club" back />
+        <PageHeader width="sm" title="Register a club" back />
         <PageBody width="sm"><Notice tone="warning">Club owners must be at least 18. Ask a coach or an adult from your club to register it.</Notice></PageBody>
       </>
     );
@@ -48,7 +48,7 @@ export default function ApplyClubPage() {
     if (f.name.trim().length < 3) e.name = "At least 3 characters";
     if (!f.categoryId) e.categoryId = "Choose a category";
     if (f.description.trim().length < 30) e.description = "Describe the club (30+ characters)";
-    if (!f.city.trim()) e.city = "Required";
+    if (f.cityId === null) e.city = "Choose the city from the list";
     if (!f.countryCode) e.countryCode = "Required";
     if (f.venueName.trim().length < 2) e.venueName = "Required";
     if (f.venueAddress.trim().length < 8) e.venueAddress = "Enter the full address";
@@ -91,17 +91,17 @@ export default function ApplyClubPage() {
 
   return (
     <>
-      <PageHeader title="Register a club" subtitle="Verified clubs only" back />
+      <PageHeader width="sm" title="Register a club" subtitle="Verified clubs only" back />
       <PageBody width="sm" className="space-y-5">
-        <Card className="p-5">
+        <Card>
           <div className="flex gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent"><BadgeCheck className="size-6" /></span>
+            <span className="flex size-12 shrink-0 items-center justify-center text-accent"><BadgeCheck className="size-6" /></span>
             <div className="text-callout text-fg-2">
               <p className="text-[16px] font-semibold text-fg">How verification works</p>
               <ol className="mt-2 list-decimal space-y-1 pl-4">
                 <li>Send the club details and documents below.</li>
                 <li>Our team checks your identity, your authority to act for the organisation, and that the club exists. A person reviews every application, so it can take a few working days.</li>
-                <li>Once verified, activate the Club plan ({formatEuro(PLANS.club.priceCents)}/month) to publish the club. You&apos;re never charged while in review.</li>
+                <li>Once verified, activate {PLANS.club.name} (from {formatEuro(PLANS.club.monthlyCents ?? 0)}/month) to publish the club. You&apos;re never charged while in review.</li>
               </ol>
               <p className="mt-2">Documents are encrypted, only seen by our verification team, and deleted 30 days after the decision.</p>
             </div>
@@ -130,8 +130,8 @@ export default function ApplyClubPage() {
 
         <Section title="Venue and schedule">
           <div className="grid gap-4 sm:grid-cols-2">
-            <CountrySelect value={f.countryCode} onChange={(v) => set("countryCode", v)} error={errors.countryCode} />
-            <Input label="City" value={f.city} onChange={(e) => set("city", e.target.value)} error={errors.city} />
+            <CountrySelect value={f.countryCode} onChange={(v) => setF((x) => ({ ...x, countryCode: v, ...(v === x.countryCode ? {} : { city: "", cityId: null }) }))} error={errors.countryCode} />
+            <CityPicker countryCode={f.countryCode} value={{ id: f.cityId, name: f.city }} onChange={(v) => setF((x) => ({ ...x, city: v.name, cityId: v.id }))} error={errors.city} />
           </div>
           <Input label="Venue name" value={f.venueName} onChange={(e) => set("venueName", e.target.value)} maxLength={100} error={errors.venueName} placeholder="Sportpark Nord, Hall 2" />
           <Input label="Official address" value={f.venueAddress} onChange={(e) => set("venueAddress", e.target.value)} maxLength={200} error={errors.venueAddress} hint="Shown publicly only after verification. Must be a public venue, never a private home." />
@@ -173,7 +173,7 @@ export default function ApplyClubPage() {
           <Input label="Public proof the club exists" optional value={f.existenceProofUrl} onChange={(e) => set("existenceProofUrl", e.target.value)} placeholder="https:// link to official website, register or association listing" error={errors.existenceProofUrl} />
           <DocumentUpload label="…or a document (optional)" hint="Membership flyer, venue rental contract, press article" value={existDoc} onUploaded={setExistDoc} />
           {errors.existence && <p className="-mt-2 text-caption text-danger">{errors.existence}</p>}
-          <label className="flex items-start gap-3 rounded-2xl border border-line p-4 text-callout">
+          <label className="flex items-start gap-3 border-t border-line pt-4 text-callout">
             <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-0.5 size-5 accent-[var(--accent)]" />
             <span className={errors.confirmAccuracy ? "text-danger" : undefined}>
               I confirm that the information is true and that I&apos;m allowed to represent this organisation. False information leads to rejection and account closure. See the <Link href="/legal/terms" className="font-semibold text-accent">Terms</Link>.
@@ -189,7 +189,7 @@ export default function ApplyClubPage() {
 
 function Section({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Card className="space-y-4 p-5">
+    <Card className="space-y-4">
       <h2 className="flex items-center gap-2 text-[17px] font-semibold [&_svg]:size-5 [&_svg]:text-accent">{icon}{title}</h2>
       {children}
     </Card>

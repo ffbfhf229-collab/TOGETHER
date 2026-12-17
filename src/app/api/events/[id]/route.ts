@@ -33,7 +33,7 @@ const patch = z
 
 export const PATCH = handler({ auth: "member", limit: "eventUpdate", body: patch }, async ({ params, user, db, body }) => {
   if (body.title || body.venueName) await checkText(`${body.title ?? ""} ${body.venueName ?? ""}`, { context: "name", field: "title" });
-  if (body.description || body.rules) await checkText(`${body.description ?? ""}\n${body.rules ?? ""}`, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt });
+  if (body.description || body.rules) await checkText(`${body.description ?? ""}\n${body.rules ?? ""}`, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id });
   return db(async (tx) => {
     const [r] = await tx<EventRow[]>`${eventSelect(tx, user.id)} where e.id = ${params.id}`;
     if (!r) throw notFound("Event not found.");
@@ -74,13 +74,13 @@ export const PATCH = handler({ auth: "member", limit: "eventUpdate", body: patch
     }
     if (body.address !== undefined) {
       if (r.location_type === "online") throw badRequest("Online events don't have an address.", { address: "Online event" });
-      if (!r.club_id) throw badRequest("Community events don't publish addresses. Use a public meeting point name instead.");
+      // Community meetups: an organiser-only address, approved by staff, shown to registered attendees only.
       await checkText(body.address, { context: "name", field: "address" });
       set.address = body.address;
       set.venue_status = "pending";
     }
     if (body.onlineUrl !== undefined) {
-      if (r.location_type !== "online") throw badRequest("Only online events have a link to join.", { onlineUrl: "Not an online event" });
+      if (r.location_type === "in_person") throw badRequest("Only online and hybrid events have a link to join.", { onlineUrl: "Not an online event" });
       await checkText(body.onlineUrl, { context: "post", accountCreatedAt: user.createdAt, field: "onlineUrl" });
       if (body.onlineUrl !== r.online_url) set.online_url = body.onlineUrl;
     }

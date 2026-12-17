@@ -11,15 +11,21 @@
 //   • updates install themselves only from a configured feed (electron-updater);
 //     without one, the app compares its version with the builds the TOGETHER
 //     server lists (/api/releases) and points to the Download page
-const { app, BrowserWindow, Menu, shell, dialog, session, nativeTheme, net } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, session, nativeTheme, net, ipcMain } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const { appUrl, updateUrl } = require("./config.cjs");
+const config = require("./config.cjs");
+const { validateOrigin, readConnection } = require('./connection.cjs');
+if (process.env.TOGETHER_USER_DATA) app.setPath('userData', process.env.TOGETHER_USER_DATA);
+let appUrl = config.appUrl || readConnection(app.getPath('userData'));
+const updateUrl = config.updateUrl;
+const connectPage = path.join(__dirname, 'connect.html');
+const connectHref = require('node:url').pathToFileURL(connectPage).href;
 
 const APP_ID = "app.together.desktop";
-const ORIGIN = new URL(appUrl).origin;
+let ORIGIN = appUrl ? new URL(appUrl).origin : null;
 // Stripe's hosted payment pages may open inside the app; they send the member back to TOGETHER.
-const IN_APP_ORIGINS = new Set([ORIGIN, "https://checkout.stripe.com", "https://billing.stripe.com"]);
+const IN_APP_ORIGINS = new Set([...(ORIGIN ? [ORIGIN] : []), "https://checkout.stripe.com", "https://billing.stripe.com"]);
 const PERMISSIONS = new Set(["notifications", "media", "geolocation", "fullscreen", "clipboard-sanitized-write"]);
 const isMac = process.platform === "darwin";
 
@@ -83,7 +89,7 @@ function openOutside(url) {
     /* ignore malformed links */
   }
 }
-const isAppPage = (url) => originOf(url) === ORIGIN;
+const isAppPage = (url) => !!ORIGIN && originOf(url) === ORIGIN;
 const offlinePage = (failedUrl) =>
   `file://${path.join(__dirname, "offline.html").replace(/\\/g, "/")}?url=${encodeURIComponent(isAppPage(failedUrl) ? failedUrl : appUrl)}`;
 
@@ -94,7 +100,7 @@ function guard(contents) {
     return { action: "deny" };
   });
   contents.on("will-navigate", (event, url) => {
-    if (url.startsWith("file://") && url.includes("/offline.html")) return;
+    // Local recovery pages can only be opened by the main process.
     if (!IN_APP_ORIGINS.has(originOf(url))) {
       event.preventDefault();
       openOutside(url);
@@ -105,10 +111,10 @@ function guard(contents) {
 
 function hardenSession(ses) {
   ses.setPermissionRequestHandler((wc, permission, callback, details) => {
-    callback(PERMISSIONS.has(permission) && originOf(details.requestingUrl ?? wc.getURL()) === ORIGIN);
+    callback(!!ORIGIN && PERMISSIONS.has(permission) && originOf(details.requestingUrl ?? wc.getURL()) === ORIGIN);
   });
   // Electron passes the origin in URL form ("http://host:port/"), so compare normalised origins.
-  ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => PERMISSIONS.has(permission) && originOf(requestingOrigin) === ORIGIN);
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => !!ORIGIN && PERMISSIONS.has(permission) && originOf(requestingOrigin) === ORIGIN);
 }
 
 /* ─── windows ──────────────────────────────────────────────────────────── */
@@ -147,7 +153,7 @@ function createMain() {
     minHeight: 560,
     show: false,
     title: "TOGETHER",
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#05060a" : "#f6f7fb",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#121116" : "#f8f7fb",
     icon: path.join(__dirname, "build", "icon.png"),
     autoHideMenuBar: false,
     webPreferences: {
@@ -175,7 +181,7 @@ function createMain() {
 
   main.webContents.on("did-fail-load", (_e, code, _desc, url, isMainFrame) => {
     // -3 is an aborted navigation (e.g. a redirect), not a connection problem.
-    if (!isMainFrame || code === -3) return;
+    if (!isMainFrame || code === -3 || url.startsWith('file:')) return;
     void main.loadURL(offlinePage(url));
     reveal();
   });
@@ -186,7 +192,8 @@ function createMain() {
   main.on("close", () => saveState(main));
   main.on("closed", () => (main = null));
 
-  void main.loadURL(`${appUrl}/home`);
+  if (appUrl) void main.loadURL(`${appUrl}/home`).catch(() => {});
+  else void main.loadFile(connectPage);
 }
 
 /* ─── updates ──────────────────────────────────────────────────────────── */
@@ -230,6 +237,7 @@ function newer(a, b) {
 
 /** The newest build for this computer that the TOGETHER server offers, or null. */
 async function publishedVersion() {
+  if (!ORIGIN) throw new Error('Connect to your TOGETHER server first.');
   const key = isMac ? (process.arch === "arm64" ? "macArm64" : "macX64") : "windows";
   const r = await net.fetch(`${ORIGIN}/api/releases`, { cache: "no-store" });
   if (!r.ok) throw new Error(`server answered ${r.status}`);
@@ -306,6 +314,7 @@ async function checkForUpdatesNow() {
 
 function go(pathname) {
   if (!main) createMain();
+  if (!appUrl) { void main.loadFile(connectPage); main.show(); return; }
   void main.loadURL(`${appUrl}${pathname}`);
   main.show();
 }
@@ -319,6 +328,7 @@ function buildMenu() {
         { label: "New post", accelerator: "CmdOrCtrl+N", click: () => go("/create") },
         { type: "separator" },
         { label: "Settings", accelerator: "CmdOrCtrl+,", click: () => go("/settings") },
+        { label: "Server connection…", click: () => main?.loadFile(connectPage) },
         { type: "separator" },
         isMac ? { role: "close" } : { role: "quit", label: "Exit" },
       ],
@@ -360,7 +370,7 @@ function buildMenu() {
         { label: "Help and safety", click: () => go("/legal/guidelines") },
         { label: "Privacy policy", click: () => go("/legal/privacy") },
         { type: "separator" },
-        { label: `Open ${new URL(ORIGIN).host} in your browser`, click: () => openOutside(ORIGIN) },
+        { label: "Open TOGETHER in your browser", enabled: !!ORIGIN, click: () => openOutside(ORIGIN) },
         ...(isMac ? [] : [{ type: "separator" }, { label: "About TOGETHER", click: () => app.showAboutPanel() }]),
       ],
     },
@@ -374,13 +384,33 @@ app.setAboutPanelOptions({
   applicationName: "TOGETHER",
   applicationVersion: app.getVersion(),
   copyright: "TOGETHER",
-  website: ORIGIN,
+  website: ORIGIN || undefined,
 });
 
 app.on("web-contents-created", (_e, contents) => guard(contents));
 
 app.whenReady().then(() => {
   if (!primary) return;
+  ipcMain.handle('together:connect', async (event, raw) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame || event.senderFrame.url !== connectHref) return { error: 'Connection settings are only available from the local setup page.' };
+    try {
+      const address = validateOrigin(raw);
+      for (const [route, valid] of [['/api/health', body => body.ok === true], ['/api/manifest', body => body.name === 'TOGETHER' && body.display === 'standalone']]) {
+        const response = await net.fetch(address + route, { redirect: 'error', signal: AbortSignal.timeout(15000), credentials: 'omit' });
+        if (!response.ok || !valid(await response.json())) throw new Error('That address did not respond as a TOGETHER server. Check the address and try again.');
+      }
+      const result = await dialog.showMessageBox(main, { type: 'question', buttons: ['Connect', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Connect to TOGETHER', message: `Connect to ${new URL(address).host}?`, detail: 'Sign in only if you trust this server. Your account information will be sent to this address.' });
+      if (result.response !== 0) return { error: 'Connection cancelled.' };
+      if (ORIGIN && ORIGIN !== address) { await main.webContents.session.clearStorageData(); await main.webContents.session.clearAuthCache(); }
+      IN_APP_ORIGINS.delete(ORIGIN);
+      appUrl = ORIGIN = address; IN_APP_ORIGINS.add(address);
+      fs.mkdirSync(app.getPath('userData'), { recursive: true });
+      fs.writeFileSync(path.join(app.getPath('userData'), 'connection.json'), JSON.stringify({ url: address }));
+      buildMenu();
+      await main.loadURL(address + '/home');
+      return { ok: true };
+    } catch (error) { return { error: error.message || 'Check your server address and internet connection.' }; }
+  });
   buildMenu();
   createSplash();
   createMain();

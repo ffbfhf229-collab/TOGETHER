@@ -12,7 +12,7 @@ import { invitedByStaff } from "@/server/invites";
  */
 export const POST = handler({ auth: "member", limit: "follow", body: clubJoinSchema }, async ({ params, user, db, body }) => {
   requireGuardianConsent(user);
-  if (body.message) await checkText(body.message, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt, field: "message" });
+  if (body.message) await checkText(body.message, { context: "post", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id, field: "message" });
   return db(async (tx) => {
     const [c] = await tx<{ id: string; name: string; owner_id: string | null; status: string; plan_active: boolean; membership_mode: "open" | "approval"; mine: "active" | "pending" | null }[]>`
       select id, name, owner_id, status, plan_active, membership_mode,

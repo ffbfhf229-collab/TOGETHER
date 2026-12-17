@@ -28,7 +28,7 @@ function prefersReducedMotion() {
 }
 
 function readAccent() {
-  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2f7bff";
+  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#5a14fb";
 }
 
 const noopSubscribe = () => () => {};

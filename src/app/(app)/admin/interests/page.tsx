@@ -15,7 +15,7 @@ export default function AdminInterests() {
   const me = useUser();
   const toast = useToast();
   const { data, error, isLoading, mutate } = useSWR<{ items: Row[] }>("/api/admin/interests");
-  const [f, setF] = useState({ id: "", name: "", icon: "", color: "#2f7bff", sortOrder: 100 });
+  const [f, setF] = useState({ id: "", name: "", icon: "", color: "#5a14fb", sortOrder: 100 });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const isAdmin = me.role === "admin";
   const patch = async (id: string, body: Partial<Row>) => {
@@ -55,7 +55,7 @@ export default function AdminInterests() {
         </Card>
       )}
       {isAdmin && (
-        <Card className="mt-5 p-5">
+        <Card className="mt-5">
           <h3 className="mb-3 font-semibold">Add an interest</h3>
           <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_90px_90px]">
             <Input label="Id" value={f.id} onChange={(e) => setF({ ...f, id: e.target.value.toLowerCase() })} placeholder="table-tennis" error={errors.id} />
@@ -72,7 +72,7 @@ export default function AdminInterests() {
               setErrors({});
               try {
                 await api("/api/admin/interests", { body: f });
-                setF({ id: "", name: "", icon: "", color: "#2f7bff", sortOrder: 100 });
+                setF({ id: "", name: "", icon: "", color: "#5a14fb", sortOrder: 100 });
                 mutate();
               } catch (e) {
                 if (e instanceof ApiError && e.fields) setErrors(e.fields);

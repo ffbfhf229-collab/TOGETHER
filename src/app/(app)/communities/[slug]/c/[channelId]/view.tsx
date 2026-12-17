@@ -19,7 +19,7 @@ export function ChannelScreen({ slug, channelId }: { slug: string; channelId: st
   const { data, error, isLoading } = useSWR<CommunityResponse>(`/api/communities/${slug}`, { refreshInterval: 30_000 });
   const channel = data?.channels.find((c) => c.id === channelId) ?? null;
   return (
-    <div className="flex h-[calc(100dvh-var(--dock))] lg:h-dvh">
+    <div className="flex h-[var(--view)]">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface/60 md:flex">
         <Link href={`/communities/${slug}`} className="flex h-16 items-center gap-2 border-b border-line px-4 font-semibold hover:bg-surface-2/60">
           <ChevronLeft className="size-5 text-fg-3" />

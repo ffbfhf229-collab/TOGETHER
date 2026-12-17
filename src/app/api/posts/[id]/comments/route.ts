@@ -13,8 +13,10 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db }) => {
   return db(async (tx) => {
     const post = await getPost(tx, viewerOf(user), params.id);
     if (!post) throw notFound("Post not found.");
-    const rows = await tx<{ id: string; parent_id: string | null; body: string; created_at: Date; author_id: string; nickname: string; avatar_id: string | null; plan: Plan }[]>`
-      select c.id, c.parent_id, c.body, c.created_at, c.author_id, pr.nickname, pr.avatar_id, m.plan
+    const rows = await tx<{ id: string; parent_id: string | null; body: string; created_at: Date; author_id: string; nickname: string; avatar_id: string | null; plan: Plan; likes: number; liked: boolean }[]>`
+      select c.id, c.parent_id, c.body, c.created_at, c.author_id, pr.nickname, pr.avatar_id, m.plan,
+             (select count(*)::int from public.comment_likes cl where cl.comment_id = c.id) as likes,
+             exists (select 1 from public.comment_likes cl where cl.comment_id = c.id and cl.user_id = ${user.id}) as liked
         from public.comments c
         join public.profiles pr on pr.user_id = c.author_id
         join public.members m on m.id = c.author_id
@@ -30,6 +32,8 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db }) => {
       createdAt: r.created_at.toISOString(),
       author: { id: r.author_id, nickname: r.nickname, avatarUrl: mediaUrl(r.avatar_id), plan: r.plan },
       canDelete: r.author_id === user.id || post.viewer.isAuthor || isStaff(user),
+      likes: r.likes,
+      liked: r.liked,
     }));
     return { items };
   });
@@ -37,7 +41,7 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db }) => {
 
 export const POST = handler({ auth: "member", body: commentSchema, limit: "comment" }, async ({ params, user, db, body }) => {
   requireGuardianConsent(user);
-  const { flagged } = await checkText(body.body, { context: "comment", isMinor: user.isMinor, accountCreatedAt: user.createdAt });
+  const { flagged } = await checkText(body.body, { context: "comment", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id });
   return db(async (tx) => {
     const post = await getPost(tx, viewerOf(user), params.id);
     if (!post) throw notFound("Post not found.");

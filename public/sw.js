@@ -7,7 +7,7 @@
  * - The API, realtime stream and uploaded media are never cached here: they are
  *   personal data and must stay fresh and access-controlled.
  */
-const VERSION = "together-v1";
+const VERSION = "together-v5-1";
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const OFFLINE_URL = "/offline.html";

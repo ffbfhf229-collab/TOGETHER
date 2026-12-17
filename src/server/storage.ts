@@ -9,6 +9,7 @@ import { badRequest } from "./errors";
 import { encrypt, decrypt } from "./crypto";
 import type { Tx } from "./db";
 import { S3Storage, s3ConfigFromEnv } from "./s3.mjs";
+import { CloudinaryStorage } from './cloudinary.mjs';
 import { UPLOAD_LIMITS } from "@/lib/constants";
 
 // Small hosts (e.g. 512 MB on Render's free plan): no libvips cache, one image at a time.
@@ -23,10 +24,10 @@ if (process.env.LOW_MEMORY_MODE === "1") {
  * disk is temporary, such as Render). Either way files are only reachable
  * through /api/media/[id], which checks access.
  */
-let bucket: S3Storage | null = null;
-function objectStore(): S3Storage | null {
-  if (process.env.STORAGE_DRIVER !== "s3") return null;
-  bucket ??= new S3Storage(s3ConfigFromEnv());
+let bucket: S3Storage | CloudinaryStorage | null = null;
+function objectStore(): S3Storage | CloudinaryStorage | null {
+  if (!['s3', 'cloudinary'].includes(process.env.STORAGE_DRIVER || '')) return null;
+  bucket ??= process.env.STORAGE_DRIVER === 'cloudinary' ? new CloudinaryStorage() : new S3Storage(s3ConfigFromEnv());
   return bucket;
 }
 
@@ -181,6 +182,9 @@ export async function saveUpload(tx: Tx, file: File, purpose: Purpose, ownerId: 
   const now = new Date();
   const dir = purpose === "verification" ? "private" : `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   const encrypted = purpose === "verification";
+  if (process.env.STORAGE_DRIVER === 'cloudinary' && out.length > 10 * 1024 * 1024) {
+    throw badRequest('This server accepts media up to 10 MB per file. Compress the file and try again.');
+  }
   const key = `${dir}/${id}.${encrypted ? "bin" : ext}`;
   await writeObject(key, encrypted ? encrypt(out) : out, encrypted ? "application/octet-stream" : mime);
   const duration = type.kind === "audio" && opts.durationMs ? Math.max(0, Math.min(600_000, Math.round(opts.durationMs))) : null;

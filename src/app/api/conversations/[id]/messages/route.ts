@@ -1,4 +1,5 @@
 import { handler } from "@/server/api";
+import { withSafetyRecords } from "@/server/trust";
 import { messageSchema } from "@/lib/validation";
 import { conversationAccess, loadMessages, sendMessage } from "@/server/chats";
 import { rateLimit } from "@/server/rate-limit";
@@ -15,6 +16,6 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db, query 
 
 export const POST = handler({ auth: "member", body: messageSchema, limit: ["message", "messageHour"] }, async ({ params, user, db, body }) => {
   await rateLimit("general", user.id);
-  const message = await db((tx) => sendMessage(tx, user, params.id, body));
-  return { message };
+  const { safetyNotice, ...message } = await withSafetyRecords(() => db((tx) => sendMessage(tx, user, params.id, body)));
+  return { message, safetyNotice };
 });

@@ -1,0 +1,51 @@
+/* One icon contract for the member app and owner console.
+   Lucide uses a 24-unit grid. Keep contextual sizes and inherited colors;
+   never target brand artwork, charts, controls or their layout. */
+svg.lucide {
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transform-origin: center;
+  transition: stroke-width 160ms ease, fill 160ms ease, scale 160ms ease, opacity 160ms ease;
+}
+
+:where([aria-current="page"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [data-icon-active="true"]) svg.lucide {
+  stroke-width: 1.85;
+}
+
+/* Solid silhouettes only where the interior has no meaningful linework. */
+:where([aria-pressed="true"], [aria-checked="true"], [data-icon-active="true"]) :is(svg.lucide-heart, svg.lucide-bookmark) {
+  fill: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(a, button:enabled, summary):hover svg.lucide {
+    scale: 1.04;
+  }
+}
+:where(a, button:enabled, summary):active svg.lucide {
+  scale: .94;
+}
+
+/* Loading remains perceptible without continuous rotation. */
+svg.lucide.icon-loading {
+  animation: icon-breathe 1.4s ease-in-out infinite;
+}
+@keyframes icon-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  svg.lucide, svg.lucide.icon-loading {
+    transition: none;
+    animation: none;
+    scale: 1;
+  }
+}
+html[data-motion="reduced"] svg.lucide {
+  transition: none;
+  animation: none;
+  scale: 1;
+}

@@ -65,7 +65,7 @@ function ClubReview({ d, reload }: { d: Detail; reload: () => void }) {
     <AdminPage title={c.name} subtitle="Club verification" width="lg">
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="space-y-5">
-          <Card className="p-5">
+          <Card>
             <div className="flex flex-wrap items-center gap-2">
               <ClubStatusBadge status={c.status} />
               {c.planActive && <Badge tone="success">Club plan active</Badge>}
@@ -86,7 +86,7 @@ function ClubReview({ d, reload }: { d: Detail; reload: () => void }) {
             <div className="mt-4"><ScheduleView items={c.schedule ?? []} /></div>
           </Card>
           {c.owner && (
-            <Card className="p-5">
+            <Card>
               <SectionTitle>Owner account</SectionTitle>
               <dl className="grid gap-x-4 gap-y-3 text-callout sm:grid-cols-2">
                 <F k="Nickname" v={<Link href={`/admin/users/${c.owner.id}`} className="text-accent">{c.owner.nickname}</Link>} />
@@ -97,7 +97,7 @@ function ClubReview({ d, reload }: { d: Detail; reload: () => void }) {
             </Card>
           )}
           {d.verifications.length > 1 && (
-            <Card className="p-5">
+            <Card>
               <SectionTitle>Earlier applications</SectionTitle>
               <ul className="space-y-2 text-callout">
                 {d.verifications.slice(1).map((x) => <li key={x.id}>{fmtDate(x.createdAt)} · <strong>{x.status}</strong>{x.decisionReason && ` · ${x.decisionReason}`}{x.reviewer && ` · ${x.reviewer}`}</li>)}
@@ -108,7 +108,7 @@ function ClubReview({ d, reload }: { d: Detail; reload: () => void }) {
 
         <div className="space-y-5">
           {v ? (
-            <Card className="space-y-4 p-5">
+            <Card className="space-y-4">
               <div className="flex items-center justify-between"><SectionTitle className="mb-0">Application</SectionTitle><Badge>{v.status}</Badge></div>
               <dl className="grid gap-y-2 text-callout">
                 <F k="Applicant's legal name" v={v.ownerLegalName} />
@@ -157,8 +157,8 @@ function ClubReview({ d, reload }: { d: Detail; reload: () => void }) {
               )}
               {!open && v.decisionReason && <Notice tone="danger">Decision: {v.decisionReason}</Notice>}
             </Card>
-          ) : <Card className="p-5 text-callout text-fg-2">No verification request on file.</Card>}
-          <Card className="p-5">
+          ) : <Card className="text-callout text-fg-2">No verification request on file.</Card>}
+          <Card>
             <SectionTitle>Club status</SectionTitle>
             <div className="flex flex-wrap gap-2">
               {c.status === "verified" && <Button size="sm" variant="danger" onClick={() => setPrompt("suspend")}>Suspend club</Button>}
@@ -166,7 +166,7 @@ function ClubReview({ d, reload }: { d: Detail; reload: () => void }) {
             </div>
             {c.subscription && <p className="mt-3 text-caption text-fg-3">Club plan: {c.subscription.status}{c.subscription.current_period_end && ` · until ${fmtDate(c.subscription.current_period_end)}`}</p>}
           </Card>
-          <Card className="p-5">
+          <Card>
             <div className="mb-4 flex items-center justify-between gap-2">
               <SectionTitle className="mb-0">Verification history</SectionTitle>
               <Button size="sm" variant="ghost" onClick={() => setPrompt("note")}>Add note</Button>

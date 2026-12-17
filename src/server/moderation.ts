@@ -1,6 +1,8 @@
 import "server-only";
 import { asSystem, type Tx } from "./db";
-import { badRequest } from "./errors";
+import { ApiError, badRequest } from "./errors";
+import { recordViolation } from "./trust";
+import { detectContactInfo } from "@/lib/safety-detect";
 
 /**
  * Automatic content checks for every text members publish (posts, comments,
@@ -77,7 +79,14 @@ export type CheckResult = { flagged: null | { term: string; category: string } }
  */
 export async function checkText(
   text: string,
-  opts: { context: TextContext; isMinor?: boolean; accountCreatedAt?: string | Date; field?: string },
+  opts: {
+    context: TextContext;
+    isMinor?: boolean;
+    accountCreatedAt?: string | Date;
+    field?: string;
+    /** The author. With it, member-written public text is screened for contact details and blocks are recorded. */
+    userId?: string;
+  },
 ): Promise<CheckResult> {
   if (!text) return { flagged: null };
   const field = opts.field ?? "body";
@@ -95,6 +104,10 @@ export async function checkText(
       const problem = checkLink(link);
       if (problem) throw fail(problem);
     }
+  }
+
+  if (opts.userId && opts.context !== "message" && opts.context !== "name") {
+    await screenPublicContact(text, { userId: opts.userId, isMinor: !!opts.isMinor, context: opts.context, field });
   }
 
   if (opts.isMinor && opts.context !== "message") {
@@ -119,6 +132,44 @@ export async function checkText(
     }
   }
   return { flagged };
+}
+
+const CONTEXT_LABEL: Partial<Record<TextContext, string>> = { post: "public posts or descriptions", comment: "comments", bio: "your profile", application: "applications" };
+
+/**
+ * Contact details in public text (posts, comments, bios, applications, community and event descriptions):
+ * phone numbers, e-mail addresses, street addresses and off-platform handles, including spelled-out or
+ * disguised ones. Blocked for everyone at high confidence, and earlier for members under 18. Links have
+ * their own rules above. Each block is recorded (no message text, only the kinds found) so the member can
+ * see and appeal it; repeats and bypass attempts climb the same warning ladder as chats.
+ */
+async function screenPublicContact(text: string, o: { userId: string; isMinor: boolean; context: TextContext; field: string }) {
+  const contact = detectContactInfo(text);
+  const findings = contact.findings.filter((x) => x.kind !== "link");
+  const top = findings[0];
+  if (!top) return;
+  const confidence = Math.max(...findings.map((x) => x.confidence));
+  if (confidence < (o.isMinor ? 0.5 : 0.75)) return;
+  const bypass = findings.some((x) => x.bypass && x.confidence >= 0.5);
+  const signals = findings.filter((x) => x.confidence >= 0.3).map((x) => x.kind + (x.bypass ? ":bypass" : ""));
+  const explanation = `This text seems to contain ${top.reason}.`;
+  const decisionId = await asSystem(async (tx) => {
+    const [row] = await tx<{ id: string }[]>`
+      insert into public.contact_filter_events (user_id, conversation_id, action, confidence, signals, explanation)
+      values (${o.userId}, null, 'blocked', ${Math.min(1, confidence)}, ${signals}, ${`${explanation} (${o.context})`})
+      returning id`;
+    const [{ n }] = await tx<{ n: number }[]>`
+      select count(*)::int as n from public.contact_filter_events
+       where user_id = ${o.userId} and action = 'blocked' and created_at > now() - interval '24 hours'
+         and coalesce(outcome, '') <> 'false_positive'`;
+    if (bypass || n >= 3) {
+      await recordViolation(tx, o.userId, "contact_sharing", bypass ? "Tried to get contact details past the safety filter in public text." : "Repeatedly tried to post contact details publicly.", "restricted_chats");
+    }
+    return row.id;
+  });
+  const where = CONTEXT_LABEL[o.context] ?? "public text";
+  const message = `${explanation} For everyone's safety, contact details can't go in ${where}. Use TOGETHER chats to get in touch.`;
+  throw new ApiError(422, "contact_info", message, { [o.field]: message, decisionId, decisionType: "contact_filter" });
 }
 
 /** Files an automatic report so moderators review flagged content. */

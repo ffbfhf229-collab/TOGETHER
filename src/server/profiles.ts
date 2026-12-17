@@ -5,6 +5,7 @@ import { pairInfo, friendRequestBlocker, directMessageBlocker } from "./safety";
 import { mediaUrl } from "./storage";
 import { badRequest, forbidden } from "./errors";
 import { isOnlineHere } from "./realtime";
+import { equippedFor } from "./shop";
 import type { Profile, Interest } from "@/lib/types";
 import { bioLimit, interestLimit, hasProfileExtras, type Plan } from "@/lib/constants";
 
@@ -72,6 +73,7 @@ export async function getProfile(tx: Tx, viewer: SessionUser, nickname: string):
     sections: { clubs: section(pair?.privacy.clubs_visibility ?? "only_me"), events: section(pair?.privacy.events_visibility ?? "only_me") },
     pinnedPostId: extras && !restricted ? row.pinned_post_id : null,
     counts,
+    equipped: restricted ? {} : ((await equippedFor(tx, [row.id]))[row.id] ?? {}),
     online: isMe ? true : pair && !restricted && pair.privacy.show_online && pair.isFriend ? Date.now() - row.last_active_at.getTime() < 10 * 60_000 || isOnlineHere(row.id) : null,
     relation: {
       isMe,
@@ -90,7 +92,7 @@ export async function getProfile(tx: Tx, viewer: SessionUser, nickname: string):
 export async function setInterests(tx: Tx, userId: string, plan: Plan, ids: string[]) {
   const unique = [...new Set(ids)];
   if (unique.length > interestLimit(plan)) {
-    throw forbidden(`Your plan allows up to ${interestLimit(plan)} interests. Plus and Master allow 20.`);
+    throw forbidden(`Your plan allows up to ${interestLimit(plan)} interests. TOGETHER PREMIUM allows ${interestLimit("premium")}.`);
   }
   const valid = await tx<{ id: string }[]>`select id from public.interests where id = any(${unique}::text[]) and active`;
   if (valid.length !== unique.length) throw badRequest("Some interests don't exist.", { interests: "Unknown interest" });
@@ -105,7 +107,7 @@ export async function setInterests(tx: Tx, userId: string, plan: Plan, ids: stri
 
 export function checkBio(plan: Plan, bio: string) {
   if (bio.length > bioLimit(plan)) {
-    throw badRequest(`Your bio can be up to ${bioLimit(plan)} characters${plan === "free" ? " (500 with Plus)" : ""}.`, { bio: "Too long" });
+    throw badRequest(`Your bio can be up to ${bioLimit(plan)} characters${plan === "free" ? ` (${bioLimit("premium")} with TOGETHER PREMIUM)` : ""}.`, { bio: "Too long" });
   }
 }
 

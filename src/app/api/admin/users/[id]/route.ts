@@ -41,7 +41,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ban"), reason: z.string().trim().min(3).max(500) }),
   z.object({ action: z.literal("reinstate") }),
   z.object({ action: z.literal("role"), role: z.enum(["user", "moderator", "admin"]) }),
-  z.object({ action: z.literal("grant_plan"), plan: z.enum(["plus", "master"]), days: z.number().int().min(1).max(3650), note: z.string().trim().max(200).default("") }),
+  z.object({ action: z.literal("grant_plan"), plan: z.enum(["premium"]).default("premium"), days: z.number().int().min(1).max(3650), note: z.string().trim().max(200).default("") }),
   z.object({ action: z.literal("revoke_plan"), subscriptionId: z.uuid() }),
   z.object({ action: z.literal("verify_age"), verified: z.boolean() }),
   z.object({ action: z.literal("birth_date"), birthDate: birthDateSchema }),

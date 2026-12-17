@@ -1,108 +1,131 @@
-# TOGETHER — current zero-cost deployment status
+# TOGETHER — zero-cost launch status
 
 11 December 2026 · Europe/Berlin
 
-**Backend: NOT DEPLOYED. Public HTTPS application URL: none verified.**
-Production GitHub Releases and installers remain unpublished under the owner's
-latest instruction. No paid plan, trial, card, domain, subscription or real
-payment was activated. Actual expenditure by this work: **€0.00**.
+**Public backend: not deployed. Verified HTTPS application URL: none.**
+Production releases remain unpublished. No paid plan, trial, card, domain,
+subscription or live payment was activated by this work. Expenditure: **€0.00**.
+The selected providers are Neon Free, Firebase Authentication Spark, Cloudinary
+Free, Render Free and GitHub Free. The previous email/storage proposal is superseded.
 
-This report and [DEPLOY_RENDER.md](DEPLOY_RENDER.md) supersede the archived
-commercial proposal. A usable public backend has not yet been established;
-local tests and client package tests do not prove cloud persistence or email.
+## External state
 
-## Actual external state
-
-| Item | Verified state |
+| Service | Actual verified state |
 |---|---|
-| GitHub account/repository | Public [ffbfhf229-collab/TOGETHER](https://github.com/ffbfhf229-collab/TOGETHER), owner verified with GitHub CLI and Render's repository selector; default branch `main`. Existing unrelated repositories untouched. |
-| Source/history | Existing app source and sanitized public history uploaded. Original local history and backup preserved. Secrets, local member data and binaries are excluded from Git. |
-| Render workspace | Hobby, no card on file, no pending charges/invoices. Dashboard shows 750 instance hours, 5 GB bandwidth and 500 pipeline minutes/month, currently zero usage. |
-| Render service | Creation form prepared for the verified repository, `main`, Frankfurt, explicitly selected **$0/month Free**, build/start commands, health path and non-secret environment settings. **Not submitted or deployed**; required provider credentials are absent. |
-| Neon | GitHub sign-in reached the Neon Console authorization screen for `ffbfhf229-collab`, requesting read-only email access. Owner account authorization/signup is pending. No project/database/bucket provisioned. |
-| Brevo | Login page opened; owner sign-in/signup, transactional activation and verified sender are pending. No SMTP delivery verified. |
-| Public backend/HTTPS | No service exists, so there is no actual backend URL to provide or put in production client configurations. |
-| GitHub `TOGETHER_APP_URL` | Intentionally unset until a real public backend passes acceptance checks. |
-| Releases | No production release published. QA artifacts are temporary authenticated CI artifacts, not public end-user releases. |
+| GitHub | Public [ffbfhf229-collab/TOGETHER](https://github.com/ffbfhf229-collab/TOGETHER), branch `main`; existing unrelated repositories untouched. Source/history previously uploaded. Provider integration changes currently await review and source verification. |
+| Neon | Free project `ancient-mud-68128815`, PostgreSQL 18, Frankfurt, production branch `br-old-shadow-bhej5t2w`, database `neondb`. 26 migrations applied to a confirmed empty cloud database. App role `together_app` has no superuser/RLS bypass; 72 public tables use RLS; owner-admin schema access denied. |
+| Firebase | Spark project `together-6e20b`; email/password enabled, web app registered, REST key stored privately. Dedicated `together-auth` service account created with Firebase Authentication Admin only. |
+| Firebase private key | Owner answered YES to the specific replacement-key approval. Create was submitted once; Google Cloud confirms active replacement key `26f9cdd032a0555b95c676a96450b35e93c21665` and reports download filename `together-6e20b-26f9cdd032a0.json`. The browser returned no local download path. The destination `.env.firebase-service-account.json` remains absent. Exact Git ignore entry and untracked status were reverified. No key contents were opened, displayed, uploaded or committed; no additional key was generated. |
+| Cloudinary | Free account confirmed; real authenticated upload/read/HEAD/range, anonymous-access denial and test-object deletion passed. Private credentials stored outside Git with restricted local ACL. |
+| Render | Hobby workspace/no card previously confirmed. Creation form prepared for the correct repository, Frankfurt and explicitly selected $0 Free. Not submitted. Unsubmitted form now uses Firebase Authentication and Cloudinary; obsolete S3/SMTP rows were removed. Correct repository and $0 Free selection rechecked. |
+| Public API and accounts | No publicly accessible app/API exists yet. Real cloud Firebase email delivery, public registration/login and cross-device app acceptance remain untested. |
+| Production downloads | Not published. `TOGETHER_APP_URL` remains unset. |
 
-## Selected zero-cost architecture
+## Latest Firebase security audit
 
-One Render **Free** Node service serves both Next.js pages and API, using a
-Neon **Free** PostgreSQL database and **private Free Object Storage**, plus
-Brevo **Free** SMTP on port 2525. Existing authentication, PostgreSQL RLS,
-posts, messaging, clubs and communities remain in the same backend. Desktop,
-Android and iPhone/iPad PWA clients will use one verified HTTPS origin.
+The owner explicitly approved the replacement JSON key. **Erstellen / Create**
+was submitted once for `TOGETHER Authentication`, project `together-6e20b`.
+Google Cloud shows the replacement active and confirms the download filename
+`together-6e20b-26f9cdd032a0.json`. The browser's bounded download waiter returned
+no file path. The requested protected destination is still absent. The owner
+must locate that exact download using the browser's own download interface and
+place it at `04_APP/.env.firebase-service-account.json`, without opening it.
+The existing unrecovered key also remains active; neither key was revoked or
+deleted. No further key will be created under this approval.
 
-- [Render Free](https://render.com/docs/free): sleeps after 15 idle minutes,
-  approximately one-minute cold starts, temporary filesystem, no persistent disk.
-  Without a payment method, usage exhaustion suspends services or blocks builds
-  instead of billing. Render explicitly advises against relying on Free for
-  production availability. Its free PostgreSQL expires in 30 days and is excluded.
-- [Neon Free](https://neon.com/pricing): permanent no-card plan, 1 GB database,
-  100 CU-hours/month, 5 GB private Object Storage and 5 GB shared transfer/project.
-  At 0.25 CU the compute budget covers about 400 active hours/month. Persistent
-  listeners and periodic jobs can consume this allowance. Quota exhaustion can
-  suspend the backend; no paid upgrade is authorized.
-- [Brevo Free](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan):
-  300 emails/day, no time limit. Approved sender and actual transactional
-  delivery remain unverified. Port 2525 avoids Render Free's blocked SMTP ports.
-- [Supabase Free](https://supabase.com/pricing) was evaluated as an alternative:
-  smaller database/storage allowances and custom app-role/session-connection
-  compatibility need validation; it has not been provisioned.
+The full accessible Windows user profile, Downloads, OneDrive, local temporary
+and public locations were searched by filename again without opening key files.
+No existing key file was found. Browser internal download history remains
+inaccessible under browser security policy; no bypass was attempted.
 
-There is no claim of uninterrupted, unlimited or SLA-backed production at €0.
-Do not add cards, paid resources, paid domains, R2 subscriptions, trials,
-keep-alive services, prepaid AI credits or automatic upgrades. Existing payment
-features remain present but unconfigured; existing paid club-plan restrictions
-are retained. Cross-network calls may need TURN, which has not been provisioned.
+Current audit results:
 
-## Deployment preparation and validation
+- Firebase Spark **$0/month** and enabled email/password provider verified.
+- Dedicated account has exactly Firebase Authentication Admin assigned.
+- Public GitHub repository owner reverified as `ffbfhf229-collab`; current remote
+  main is `03fc9fb`. No other repository was modified.
+- Gitleaks: no detected secrets in 14 reachable/reflog commits, 627 publishable
+  files, public files or the latest compiled frontend assets. Known private
+  deployment values also did not match publishable source.
+- Six ignored local test logs contained one-time guardian-consent tokens.
+  Those URLs were redacted, as were local emulator action URLs. No logs/files
+  were deleted. Final scan of 128 logs found no detected secrets or known
+  private deployment credential values. Private server credential files are
+  intentionally excluded from publication and are not public assets.
+- Error reporting and hosted startup now redact secret environment values,
+  private-key-shaped text, credential URLs, API keys and token query values.
+  Next dev omits incoming request URLs containing sensitive action parameters.
+- 19 configuration/redaction tests, 8 local Firebase/isolated-PostgreSQL checks,
+  type checking, targeted lint and production compilation passed. The local
+  Firebase emulator sends no real emails and is not public deployment evidence.
 
-The host now refuses a localhost/HTTP/placeholder app URL, local/unverified
-PostgreSQL connection, pooled Neon LISTEN connection, local S3 endpoint,
-ephemeral upload storage, missing email configuration, blocked SMTP ports or
-disabled mail TLS. The free Blueprint requests no Stripe credentials.
+One replacement private key was generated with explicit approval. Its contents
+were not accessed or transmitted by the agent. No paid billing was activated.
+Public deployment, live Firebase administration/email
+verification and production releases remain blocked pending the protected key
+and subsequent real hosting/acceptance steps. The owner's current instruction
+prohibits agent transmission of private-key contents; no upload to Render is
+performed under that instruction.
 
-On actual startup it applies migrations, checks the `together_app` role and RLS,
-self-tests real object storage, verifies SMTP login over TLS, then starts Next.js.
-SMTP login alone is explicitly not treated as proof of email delivery.
-The offline `--config-check` path has **15 passing automated checks**, including
-refusal of the former insecure/ephemeral bypass settings. Secrets are not printed.
+## Integration and checks
 
-Existing source verification on GitHub Actions passed type checking, lint,
-2 release guards, 18 storage tests, 149 API tests, 51 browser journeys across
-desktop/mobile/iPhone WebKit, and production compilation. This validates the
-source against isolated test infrastructure, not an external deployment.
+The server uses Firebase REST/Admin SDK for registration, password login,
+verification/reset emails and session validation. Provider credentials, ID tokens
+and private signed media URLs never go to frontend code. The app keeps its opaque
+HTTP-only session cookie and stores Firebase session cookies encrypted in
+PostgreSQL. Firebase-disabled/revoked identities fail closed; local password
+fallback is not allowed in hosted mode. Existing local accounts are not linked by
+email automatically. Account deletion has a durable provider-cleanup queue.
 
-Windows and Linux QA packages built and passed package installation/startup
-checks on hosted runners, including all three desktop startup/security tests
-and startup from the installation packages. Android now also passed build/lint,
-APK signature verification, installation, startup against the QA fixture,
-web-content assertion and uninstall on an API 35 emulator in
+Cloudinary assets use authenticated raw delivery behind existing media API
+permissions. Image decoding/re-encoding and metadata stripping remain; encrypted
+verification documents retain their existing key. No local members/media were
+copied into the new cloud database. The shared admin, safety and assistant edits
+were preserved; the separate owner-admin app is not publicly deployed.
+
+Completed checks for the current integration:
+
+- 15 hosted-configuration tests: reject localhost, missing auth/storage values,
+  emulator configuration, unverified/pooled database connections and live payments.
+- 8 local Firebase Auth Emulator integration checks with fresh PostgreSQL:
+  registration/linkage, verification, shared login, logout, guardian authorization,
+  password reset, session revocation and account deletion/provider cleanup.
+- Real Neon migration/role/RLS checks and real Cloudinary private-storage self-test.
+- Combined source type checking and lint pass (six existing admin lint warnings).
+- 18 S3 regression tests and 155 existing API checks pass against isolated local data.
+- Browser coverage: 58 journeys passed in the full run; after correcting a
+  hydration wait, the failed iPhone assistant journey and its skipped profile
+  journey both passed in a focused rerun. Production compilation then passed.
+- Safety/assistant unit checks: 69 and 61 passed; GitHub workflow syntax passed.
+- Publishable source secret scan: no leaks found. These checks do not prove a
+  deployed public backend.
+
+Previous public-source QA built and tested Windows/Linux packages. Android passed
+APK build/lint/signature/install/start/uninstall in
 [run 48830685921](https://github.com/ffbfhf229-collab/TOGETHER/actions/runs/48830685921).
-Its metadata records `qa: true`, `startupTested: true`, `packageInspected: true`
-and `signatureVerified: true`. The APK is 39,858 bytes, SHA-256
-`950ec9fe038c03b7c6f8c6efd3a97627933f07d8520f8f077ae584909248f74e`.
-macOS Intel/ARM jobs remain queued without an allocated runner. None of these
-QA builds is a production installer connected to a public backend.
+Those packages use QA fixtures and are not production downloads. macOS runner
+availability and production package verification remain outstanding.
 
-## Remaining gates
+## Remaining launch work
 
-1. Owner completes Neon authorization/signup and Brevo sign-in/signup,
-   passwords, terms and email verification. No keys should be sent in chat.
-2. Provision Neon Free PostgreSQL and a private Free bucket; activate Brevo
-   transactional email and verify an owner-controlled sender. Put exact provider
-   values only in protected Render environment fields. Preserve the existing
-   document key if migrating encrypted data; local data stays intact.
-3. Submit the explicitly Free Render deployment, obtain its actual assigned
-   HTTPS origin, and verify database/RLS, storage and email provider checks.
-4. Exercise public registration/verification/login/reset on two controlled
-   accounts, shared account state across devices, posts/messages/communities/
-   allowed club workflows and private uploads. Redeploy and confirm persistence.
-   Check quotas and a backup/restore. Record dated actual results here.
-5. Set the verified origin in production configurations and GitHub's
-   `TOGETHER_APP_URL`; rebuild and verify every platform. Keep production
-   publication on hold until backend acceptance and release review are complete.
+1. Recover the exact approved Firebase key through the owner's browser download
+   interface, without displaying or committing it. The current instruction also
+   forbids uploading/sharing its contents; no transfer is performed under that instruction.
+2. Complete secure server configuration, update the Render form, verify the repo
+   owner again, and deploy explicitly Free. Capture the actual assigned HTTPS URL.
+3. Authorize the exact real hostname in Firebase and test received verification/
+   reset emails, login/logout, profiles/feed/posts, messages, communities, allowed
+   club workflows and private image access on the public app. Redeploy and confirm
+   persistence; verify backups, quotas and operator details.
+4. Configure that verified origin for every client, run all production package
+   tests, and publish only verified release assets with checksums/signatures.
 
-The full configuration map and acceptance sequence are in
-[DEPLOY_RENDER.md](DEPLOY_RENDER.md). No deployment URL has been invented.
+Free hosting sleeps and quotas can suspend service. Firebase account emails do
+not provide general custom SMTP notifications. In-app notifications remain.
+Parental consent uses a one-time share link requiring the named verified adult
+account. Jurisdiction/age policy and operator legal details still require review.
+Payments, paid AI providers and TURN relays are unconfigured. No unlimited uptime,
+unlimited storage, guaranteed calls or universal iPhone IPA is claimed.
+
+See [DEPLOY_RENDER.md](DEPLOY_RENDER.md) for exact configuration and acceptance
+steps. No deployment URL has been invented.

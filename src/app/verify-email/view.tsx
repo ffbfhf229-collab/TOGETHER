@@ -14,7 +14,7 @@ type Me = { email: string; verified: boolean; onboarded: boolean } | null;
 
 const COOLDOWN = 60;
 
-export function VerifyEmailView({ token, justSent, me, mailConfigured }: { token: string; justSent: boolean; me: Me; mailConfigured: boolean }) {
+export function VerifyEmailView({ token, justSent, me, mailConfigured, firebase = false }: { token: string; justSent: boolean; me: Me; mailConfigured: boolean; firebase?: boolean }) {
   const router = useRouter();
   const [phase, setPhase] = useState<"link" | "code" | "done">(token ? "link" : me?.verified ? "done" : "code");
   const [linkError, setLinkError] = useState("");
@@ -61,7 +61,7 @@ export function VerifyEmailView({ token, justSent, me, mailConfigured }: { token
       <AuthFrame title="Verify your e-mail">
         <div className="space-y-5">
           {linkError && <Notice tone="danger">{linkError}</Notice>}
-          <p className="text-body leading-relaxed text-fg-2">Sign in to enter the 6-digit code from the e-mail or to get a new one.</p>
+          <p className="text-body leading-relaxed text-fg-2">{firebase ? 'Sign in to check your email verification or request a new link.' : 'Sign in to enter the 6-digit code from the e-mail or to get a new one.'}</p>
           <ButtonLink href="/login?next=/verify-email" size="lg" block>Sign in</ButtonLink>
         </div>
       </AuthFrame>
@@ -73,12 +73,12 @@ export function VerifyEmailView({ token, justSent, me, mailConfigured }: { token
       photo="friends"
       title="Check your inbox"
       subtitle={
-        mailConfigured
+        firebase ? <>Open the verification link sent to <strong className="font-semibold break-all text-fg">{me.email}</strong>, then return here to check your status.</> : mailConfigured
           ? <>We sent a link and a 6-digit code to <strong className="font-semibold break-all text-fg">{me.email}</strong>. Use either one.</>
           : <>Confirm <strong className="font-semibold break-all text-fg">{me.email}</strong> with the link or the 6-digit code from the verification e-mail.</>
       }
     >
-      <CodeForm
+      {firebase ? <FirebaseVerification onVerified={() => { setPhase('done'); router.refresh(); }} /> : <CodeForm
         linkError={linkError}
         justSent={justSent}
         mailConfigured={mailConfigured}
@@ -86,8 +86,8 @@ export function VerifyEmailView({ token, justSent, me, mailConfigured }: { token
           setPhase("done");
           router.refresh();
         }}
-      />
-      <div className="mt-8 flex flex-col items-center gap-2 border-t border-line pt-6 text-center text-callout text-fg-2">
+      />}
+      <div className="mt-8 space-y-2 text-callout text-fg-2">
         <p>
           Wrong address? You can change it in <Link href="/settings?tab=account" className="font-semibold text-accent hover:underline">Settings</Link> after you continue.
         </p>
@@ -95,6 +95,34 @@ export function VerifyEmailView({ token, justSent, me, mailConfigured }: { token
       </div>
     </AuthFrame>
   );
+}
+
+function FirebaseVerification({ onVerified }: { onVerified: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [wait, setWait] = useState(0);
+  useEffect(() => { if (wait > 0) { const timer = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(timer); } }, [wait]);
+  const check = async () => {
+    setBusy(true); setMessage('');
+    try {
+      const result = await api<{ user: { emailVerified: boolean } | null }>('/api/auth/me');
+      if (result.user?.emailVerified) onVerified();
+      else setMessage('Your email is not verified yet. Open the link in your inbox, then check again.');
+    } catch (e) { setMessage(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const resend = async () => {
+    setBusy(true); setMessage('');
+    try {
+      const result = await api<{ alreadyVerified?: boolean }>('/api/auth/resend-verification', { method: 'POST' });
+      if (result.alreadyVerified) return onVerified();
+      setMessage('A new verification link was sent. Check your inbox and spam folder.'); setWait(COOLDOWN);
+    } catch (e) { setMessage(errorMessage(e)); } finally { setBusy(false); }
+  };
+  return <div className="space-y-4">
+    <Button size="lg" block loading={busy} onClick={check}>Check verification status</Button>
+    <Button variant="soft" block disabled={busy || wait > 0} onClick={resend}>{wait ? `Send again in ${wait}s` : 'Send a new verification link'}</Button>
+    {message && <Notice>{message}</Notice>}
+  </div>;
 }
 
 function CodeForm({ linkError, justSent, mailConfigured, onVerified }: { linkError: string; justSent: boolean; mailConfigured: boolean; onVerified: () => void }) {
@@ -229,7 +257,7 @@ function SuccessMark() {
       initial={{ scale: 0.6, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 18 }}
-      className="flex size-16 items-center justify-center rounded-[20px] bg-success-soft text-success shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--success)_25%,transparent)]"
+      className="flex size-16 items-center justify-center text-success"
     >
       <CheckCircle2 className="size-8" />
     </motion.div>

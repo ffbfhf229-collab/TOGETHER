@@ -29,12 +29,14 @@ export default function PrivacyPage() {
           <li><strong>Messages and calls:</strong> chat messages, photos and voice messages you send, and call records (who called whom, when, how long). Call audio and video are not recorded or stored.</li>
           <li><strong>Club verification:</strong> the legal name, role and phone number of the person registering a club, and the documents uploaded for verification.</li>
           <li><strong>Payments:</strong> plan, subscription status and payment history. Card details are handled by Stripe and never reach our servers.</li>
+          <li><strong>Shop, Coins and quests:</strong> your Coin balance and every change to it, the profile items you own or wear, and your quest progress. Quest progress is counted from things you already do in the app.</li>
+          <li><strong>Feedback:</strong> the bug reports, ideas and optional screenshots you send us, our replies and the status. Only you and our team can see them.</li>
           <li><strong>Technical data:</strong> session cookie, browser type of signed-in devices, a keyed hash of your IP address for rate limiting (deleted after 2 days), and an audit log of security-relevant actions.</li>
         </ul>
       </Sec>
       <Sec title="3. Purposes and legal bases">
         <ul>
-          <li><strong>Providing TOGETHER</strong> (account, profile, feed, Friends and Planet matching, chats, calls, clubs, communities, events): performance of our contract with you, Art. 6(1)(b) GDPR.</li>
+          <li><strong>Providing TOGETHER</strong> (account, profile, feed, Friends and Planet matching, chats, calls, clubs, communities, events, shop, Coins and quests): performance of our contract with you, Art. 6(1)(b) GDPR.</li>
           <li><strong>Safety and moderation</strong> (age separation, spam and abuse prevention, reports, filter terms, audit log): our legitimate interest and our duty to protect members, especially minors, Art. 6(1)(f) and (c) GDPR.</li>
           <li><strong>Club verification:</strong> Art. 6(1)(b) and (f) GDPR, so members can trust that clubs are real.</li>
           <li><strong>Payments and bookkeeping:</strong> Art. 6(1)(b) and (c) GDPR (tax law retention).</li>
@@ -61,6 +63,7 @@ export default function PrivacyPage() {
       <Sec title="7. How long we keep data">
         <ul>
           <li>Account and profile data: until you delete your account.</li>
+          <li>Coins, shop items, quest progress, feedback and its screenshots: until you delete your account.</li>
           <li>Club verification documents: deleted 30 days after the decision.</li>
           <li>Notifications: 180 days. Post view statistics: 90 days. Find Friends skips: 30 days. Planet search requests: 10 minutes; unanswered matches close after 24 hours.</li>
           <li>Payment records: as long as tax law requires (up to 10 years), without your name after account deletion.</li>

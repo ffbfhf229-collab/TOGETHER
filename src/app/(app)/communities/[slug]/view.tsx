@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
-import { CalendarDays, CalendarPlus, Flag, Hash, Lock, LogOut, Megaphone, MoreHorizontal, Settings2, ShieldOff, Users, Volume2, VolumeX, Ban, UserMinus, ShieldCheck, Crown } from "lucide-react";
+import { CalendarDays, CalendarPlus, Flag, Hash, Lock, LogOut, Megaphone, MoreHorizontal, Settings2, ShieldOff, Users, Volume2, VolumeX, Ban, UserMinus, ShieldCheck, Crown, PenSquare } from "lucide-react";
+import { playSound } from "@/lib/sound";
 import { PageBody, PageHeader } from "@/components/shell";
 import { Avatar, Badge, Button, ButtonLink, Card, Empty, ErrorState, InterestIcon, Notice, PlanBadge, SectionTitle, Skeleton, Tabs } from "@/components/ui/core";
 import { Confirm, Menu } from "@/components/ui/overlay";
-import { EventCard } from "@/components/groups";
+import { ActivityLabel, EventCard } from "@/components/groups";
 import { PostCard } from "@/components/post/post-card";
 import { ReportDialog, type ReportTarget } from "@/components/report";
 import { useUser } from "@/components/providers";
@@ -46,7 +47,7 @@ function CommunityBody({ d, initialTab, reload }: { d: CommunityResponse; initia
   const tabs: { value: Tab; label: string; count?: number }[] = c.canRead
     ? [
         { value: "channels", label: "Channels" },
-        { value: "posts", label: "Announcements" },
+        { value: "posts", label: "Posts" },
         { value: "events", label: "Events" },
         { value: "members", label: "Members" },
         { value: "about", label: "About" },
@@ -62,6 +63,7 @@ function CommunityBody({ d, initialTab, reload }: { d: CommunityResponse; initia
     setBusy(true);
     try {
       const r = await api<{ status: string }>(`/api/communities/${c.slug}/join`, { method: "POST" });
+      if (r.status !== "pending") playSound("community"); // the toast's own chime is skipped by the 240 ms throttle
       toast.success(r.status === "pending" ? "Request sent. The moderators will review it." : `Welcome to ${c.name}`);
       reload();
     } catch (e) {
@@ -72,21 +74,22 @@ function CommunityBody({ d, initialTab, reload }: { d: CommunityResponse; initia
   };
   return (
     <>
-      <PageHeader title={c.name} back="/communities" />
+      <PageHeader kind="Community" back="/communities" />
       <PageBody>
         {c.status === "suspended" && <Notice tone="danger" className="mb-4">This community is suspended by the TOGETHER team and hidden from others.</Notice>}
-        <Card className="p-5 sm:p-6">
+        <Card hero>
           <div className="flex flex-wrap items-start gap-4">
-            <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-[22px] shadow-[inset_0_0_0_1px_var(--line)]" style={c.avatarUrl ? undefined : tonalTile(hue)}>
+            <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-[22px] shadow-[var(--shadow-card)] ring-1 ring-[var(--card-edge)]" style={c.avatarUrl ? undefined : tonalTile(hue)}>
               {c.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={c.avatarUrl} alt="" className="size-full object-cover" />
               ) : c.category ? <InterestIcon name={c.category.icon} className="size-9" /> : <Hash className="size-9" />}
             </span>
             <div className="min-w-0 flex-1">
-              <h1 className="flex items-center gap-2 font-display text-title-1 font-semibold">{c.name}{c.visibility === "private" && <Lock className="size-5 text-fg-3" aria-label="Private" />}</h1>
+              <h1 className="flex items-center gap-2 font-display text-title-1 font-bold">{c.name}{c.visibility === "private" && <Lock className="size-5 text-fg-3" aria-label="Private" />}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-callout text-fg-2">
-                <span className="inline-flex items-center gap-1"><Users className="size-4" />{compact(c.memberCount)} members</span>
+                <span className="inline-flex items-center gap-1"><Users className="size-4" />{compact(c.memberCount)} {c.memberCount === 1 ? "member" : "members"}</span>
+                <ActivityLabel c={c} className="gap-1 [&_svg]:size-4" />
                 {c.category && <span>{c.category.name}</span>}
                 <span>{c.visibility === "private" ? "Private" : "Public"}</span>
                 {c.agePolicy !== "all_ages" && <Badge tone="warning">{AGE_POLICIES[c.agePolicy].label}</Badge>}
@@ -101,7 +104,7 @@ function CommunityBody({ d, initialTab, reload }: { d: CommunityResponse; initia
               ) : c.myStatus === "banned" ? (
                 <Badge tone="danger">Banned</Badge>
               ) : (
-                <Button loading={busy} onClick={join} className="flex-1 sm:flex-none">{c.visibility === "private" ? "Request to join" : "Join"}</Button>
+                <Button variant="accent" loading={busy} onClick={join} className="flex-1 sm:flex-none">{c.visibility === "private" ? "Request to join" : "Join"}</Button>
               )}
               {c.myStatus === "active" && <InviteButton type="community" id={c.id} />}
               <Menu
@@ -123,27 +126,34 @@ function CommunityBody({ d, initialTab, reload }: { d: CommunityResponse; initia
         {tab === "channels" && (
           <Card className="divide-y divide-line">
             {channels.map((ch) => (
-              <Link key={ch.id} href={`/communities/${c.slug}/c/${ch.id}`} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-surface-2/60">
-                <span className="flex size-10 items-center justify-center rounded-[12px] bg-surface-2 text-fg-2 shadow-[inset_0_0_0_1px_var(--line)]">{ch.kind === "voice" ? <Volume2 className="size-5" /> : ch.kind === "announcements" ? <Megaphone className="size-5" /> : <Hash className="size-5" />}</span>
+              <Link key={ch.id} href={`/communities/${c.slug}/c/${ch.id}`} className="row-hover flex items-center gap-3 py-3.5">
+                <span className="flex w-7 items-center text-fg-2">{ch.kind === "voice" ? <Volume2 className="size-5" /> : ch.kind === "announcements" ? <Megaphone className="size-5" /> : <Hash className="size-5" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{ch.kind === "voice" ? ch.name : `#${ch.name}`}</span>
                   {ch.topic && <span className="block truncate text-caption text-fg-3">{ch.topic}</span>}
                 </span>
                 {ch.kind === "voice" && ch.voiceCount > 0 && <Badge tone="success"><Volume2 className="size-3" />{ch.voiceCount} in voice</Badge>}
-                {ch.unread > 0 && <span className="min-w-[22px] rounded-full bg-accent px-1.5 text-center text-micro leading-[22px] font-semibold text-white">{ch.unread > 99 ? "99+" : ch.unread}</span>}
+                {ch.unread > 0 && <span className="min-w-[22px] rounded-full bg-accent px-1.5 text-center text-micro leading-[22px] font-semibold text-on-accent">{ch.unread > 99 ? "99+" : ch.unread}</span>}
               </Link>
             ))}
-            {!channels.length && <p className="p-5 text-callout text-fg-2">No channels yet.</p>}
+            {!channels.length && <p className="text-callout text-fg-2">No channels yet.</p>}
           </Card>
         )}
-        {tab === "posts" && <CommunityPosts slug={c.slug} communityId={c.id} isMod={isMod} />}
+        {tab === "posts" && <CommunityPosts slug={c.slug} communityId={c.id} isMod={isMod} canPost={c.myStatus === "active" && (isMod || c.postPolicy !== "moderators")} />}
         {tab === "events" && <CommunityEvents communityId={c.id} isMod={isMod} />}
         {tab === "members" && <Members slug={c.slug} myRole={c.myRole} />}
         {tab === "about" && (
-          <Card className="space-y-5 p-5">
+          <Card className="space-y-5">
             <div>
               <SectionTitle>About</SectionTitle>
               <p className="text-body break-words whitespace-pre-wrap text-fg-2">{c.description || "No description yet."}</p>
+            </div>
+            <div>
+              <SectionTitle>How we meet</SectionTitle>
+              <p className="text-body text-fg-2">{meetingText(c)}</p>
+              {c.activityType && c.activityType !== "online" && (
+                <p className="mt-1.5 text-caption text-fg-3">Meetups take place in public venues. The exact place is shown only to registered, verified participants.</p>
+              )}
             </div>
             <div>
               <SectionTitle>Rules</SectionTitle>
@@ -180,17 +190,22 @@ function CommunityBody({ d, initialTab, reload }: { d: CommunityResponse; initia
   );
 }
 
-function CommunityPosts({ slug, communityId, isMod }: { slug: string; communityId: string; isMod: boolean }) {
+function CommunityPosts({ slug, communityId, isMod, canPost }: { slug: string; communityId: string; isMod: boolean; canPost: boolean }) {
   const { data, error, isLoading, size, setSize, mutate } = useSWRInfinite<{ items: Post[]; nextOffset: number | null }>((i, prev) => (prev && prev.nextOffset === null ? null : `/api/communities/${slug}/posts?offset=${i === 0 ? 0 : prev!.nextOffset}`));
   const items = data?.flatMap((p) => p.items) ?? [];
   return (
     <div className="space-y-4">
-      {isMod && <ButtonLink href={`/create?type=community_announcement&community=${communityId}`} variant="soft"><Megaphone className="size-4" /> New announcement</ButtonLink>}
+      {(canPost || isMod) && (
+        <div className="flex flex-wrap gap-2">
+          {canPost && <ButtonLink href={`/create?type=community_post&community=${communityId}`} variant="accent" data-testid="community-new-post"><PenSquare className="size-4" /> New post</ButtonLink>}
+          {isMod && <ButtonLink href={`/create?type=community_announcement&community=${communityId}`} variant="soft"><Megaphone className="size-4" /> New announcement</ButtonLink>}
+        </div>
+      )}
       {isLoading ? <Skeleton className="h-48 rounded-card" /> : error ? <ErrorState error={error} retry={() => mutate()} /> : !items.length ? (
-        <Empty icon={<Megaphone />} title="No announcements yet" text="Moderators share news and updates here." />
+        <Empty icon={<Megaphone />} title="No posts yet" text={canPost ? "Start the conversation: share an update, a photo or a question." : "Members' posts and moderators' announcements appear here."} />
       ) : (
         <>
-          {items.map((p) => <PostCard key={p.id} post={p} />)}
+          <div className="post-stack">{items.map((p) => <PostCard key={p.id} post={p} />)}</div>
           {data && data[data.length - 1]?.nextOffset !== null && <div className="flex justify-center"><Button variant="secondary" onClick={() => setSize(size + 1)}>Load more</Button></div>}
         </>
       )}
@@ -288,4 +303,19 @@ export function Members({ slug, myRole, status = "active" }: { slug: string; myR
       />
     </>
   );
+}
+
+const FREQUENCY = { weekly: "Every", biweekly: "Every other", monthly: "Once a month on" } as const;
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function meetingText(c: CommunityResponse["community"]) {
+  const type = c.activityType ?? "online";
+  const where = type === "online" ? "Online" : `${type === "hybrid" ? "Online and in person" : "In person"}${c.city ? ` in ${c.city}` : ""}`;
+  let language = "";
+  try {
+    if (c.language) language = ` · ${new Intl.DisplayNames(["en"], { type: "language" }).of(c.language) ?? c.language}`;
+  } catch { /* unknown code: leave it out */ }
+  const sc = c.schedule;
+  const when = sc ? ` · ${FREQUENCY[sc.frequency]} ${WEEKDAY[sc.weekday]} at ${sc.time}` : "";
+  return where + language + when;
 }

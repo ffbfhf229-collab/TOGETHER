@@ -104,7 +104,7 @@ test("sign-in form: wrong details give a clear error", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("E-mail").fill(`nobody-${Date.now()}@e2e.together.test`);
   await page.getByLabel("Password", { exact: true }).fill("Not-the-password-1");
-  await page.getByRole("button", { name: /sign in|log in/i }).click();
+  await page.getByRole("button", { name: /^(sign in|log in)$/i }).click();
   await expect(page.getByRole("alert").or(page.getByText(/wrong|incorrect|doesn't match|invalid/i)).first()).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 });

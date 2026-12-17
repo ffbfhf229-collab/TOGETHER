@@ -65,12 +65,12 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
   return (
     <>
       <PageHeader
-        title={c.name}
+        kind="Club"
         back
         actions={canManage ? (
           <ButtonLink href={`/clubs/${c.slug}/manage${d.requestCount ? "#requests" : ""}`} size="sm" variant="secondary">
             <Settings2 className="size-4" /> Manage
-            {!!d.requestCount && <span className="rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-white" aria-label={`${d.requestCount} membership requests`}>{d.requestCount}</span>}
+            {!!d.requestCount && <span className="rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-on-accent" aria-label={`${d.requestCount} membership requests`}>{d.requestCount}</span>}
           </ButtonLink>
         ) : undefined}
       />
@@ -83,31 +83,31 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
         {c.status === "verified" && !c.planActive && canManage && (
           <Notice tone="warning" className="mb-4">The club is verified but hidden until the Club plan is active. <Link href={`/clubs/${c.slug}/manage`} className="font-semibold text-accent">Activate it</Link></Notice>
         )}
-        <Card className="overflow-hidden">
-          <div className="h-40 sm:h-56" style={c.coverUrl ? undefined : { background: tonalCover(hue) }}>
+        <section className="frame frame-hero overflow-hidden p-2.5 pb-5 sm:pb-6">
+          <div className="h-40 overflow-hidden rounded-[20px] sm:h-60" style={c.coverUrl ? undefined : { background: tonalCover(hue) }}>
             {c.coverUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={c.coverUrl} alt="" className="size-full object-cover" />
             )}
           </div>
-          <div className="px-5 pb-5 sm:px-6">
-            <div className="-mt-10 flex flex-wrap items-end gap-3">
-              <span className="flex size-20 items-center justify-center overflow-hidden rounded-[22px] border-4 border-surface bg-surface-2 text-title-1 font-semibold">
+          <div>
+            <div className="-mt-10 flex px-4 sm:px-6 flex-wrap items-end gap-3">
+              <span className="flex size-20 items-center justify-center overflow-hidden rounded-[22px] border-4 border-bg bg-surface-2 text-title-1 font-semibold shadow-[var(--shadow-card)]">
                 {c.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.logoUrl} alt="" className="size-full object-cover" />
                 ) : c.category ? <InterestIcon name={c.category.icon} className="size-8" /> : c.name[0]}
               </span>
-              <div className="ml-auto flex items-center gap-2 pt-12">
+              <div className="-mr-4 ml-auto flex items-center gap-2 pt-13 sm:-mr-6">
                 {c.myRole === "member" ? (
                   <Button variant="secondary" onClick={() => setLeave(true)}>Joined</Button>
                 ) : pending ? (
                   <Button variant="secondary" onClick={() => setLeave(true)}><Hourglass className="size-4" /> Requested</Button>
                 ) : !c.myRole && open ? (
                   c.membershipMode === "approval" ? (
-                    <Button onClick={() => setAsking(true)}><Users className="size-4" /> Request to join</Button>
+                    <Button variant="accent" onClick={() => setAsking(true)}>Request to join</Button>
                   ) : (
-                    <Button loading={busy} onClick={() => join()}><Users className="size-4" /> Join club</Button>
+                    <Button variant="accent" loading={busy} onClick={() => join()}>Join club</Button>
                   )
                 ) : null}
                 {c.myRole && !pending && open && <InviteButton type="club" id={c.id} />}
@@ -121,31 +121,31 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
                 />
               </div>
             </div>
-            <h1 className="mt-3 flex flex-wrap items-center gap-2 font-display text-title-1 font-semibold">
+            <h1 className="mt-3 flex flex-wrap items-center gap-2 font-display text-title-1 font-bold">
               {c.name}
               {c.status === "verified" ? <span title="Verified by TOGETHER" className="text-accent"><BadgeCheck className="size-6" /></span> : <ClubStatusBadge status={c.status} />}
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-callout text-fg-2">
               {c.category && <span>{c.category.name}</span>}
               <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{c.city}</span>
-              <span className="inline-flex items-center gap-1"><Users className="size-4" />{compact(c.memberCount)} members</span>
+              <span className="inline-flex items-center gap-1"><Users className="size-4" />{compact(c.memberCount)} {c.memberCount === 1 ? "member" : "members"}</span>
             </p>
             {c.verifiedAt && <p className="mt-2 text-caption text-fg-3">Verified on {new Date(c.verifiedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · {ORGANIZATION_TYPES[c.organizationType as keyof typeof ORGANIZATION_TYPES] ?? c.organizationType}</p>}
           </div>
-        </Card>
+        </section>
 
-        <Tabs value={tab} onChange={setTab} className="mt-6 mb-4" items={[{ value: "about", label: "About" }, { value: "photos", label: "Photos" }, { value: "posts", label: "Posts" }, { value: "events", label: "Events" }, { value: "members", label: "Members" }]} />
+        <Tabs value={tab} onChange={setTab} className="mt-6 mb-5" items={[{ value: "about", label: "About" }, { value: "photos", label: "Photos" }, { value: "posts", label: "Posts" }, { value: "events", label: "Events" }, { value: "members", label: "Members" }]} />
 
         {tab === "about" && (
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-            <Card className="p-5">
+            <Card>
               <SectionTitle>About</SectionTitle>
               <p className="text-body leading-relaxed break-words whitespace-pre-wrap">{c.description}</p>
               {c.activities.length > 0 && (
                 <>
                   <SectionTitle className="mt-6">Activities</SectionTitle>
                   <div className="flex flex-wrap gap-2">
-                    {c.activities.map((a) => <span key={a} className="rounded-full bg-accent-soft px-3 py-1 text-caption font-semibold text-accent">{a}</span>)}
+                    {c.activities.map((a) => <span key={a} className="rounded-full bg-surface-2 px-3 py-1 text-caption font-medium">{a}</span>)}
                   </div>
                 </>
               )}
@@ -153,7 +153,7 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
               <ScheduleView items={c.schedule} />
             </Card>
             <div className="space-y-4">
-              <Card className="space-y-2.5 p-5 text-callout">
+              <Card className="space-y-2.5 text-callout">
                 <SectionTitle className="mb-1">Membership</SectionTitle>
                 <p className="flex items-start gap-2 font-semibold">
                   {c.membershipMode === "approval" ? <><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" /> The club approves new members</> : <><Users className="mt-0.5 size-4 shrink-0 text-accent" /> Open: anyone can join</>}
@@ -161,7 +161,7 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
                 <p className="text-fg-2">{compact(c.memberCount)} {c.memberCount === 1 ? "member" : "members"}</p>
                 {c.membershipInfo && <p className="break-words whitespace-pre-wrap text-fg-2">{c.membershipInfo}</p>}
               </Card>
-              <Card className="space-y-3 p-5 text-callout">
+              <Card className="space-y-3 text-callout">
                 <SectionTitle className="mb-1">Venue</SectionTitle>
                 <p className="flex items-start gap-2 font-semibold"><Building2 className="mt-0.5 size-4 shrink-0 text-fg-3" />{c.venueName}</p>
                 {c.venueAddress ? (
@@ -170,7 +170,7 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
                   <p className="flex items-start gap-2 text-fg-3"><MapPin className="mt-0.5 size-4 shrink-0" />The address is shown once the club is verified.</p>
                 )}
               </Card>
-              <Card className="space-y-2.5 p-5 text-callout">
+              <Card className="space-y-2.5 text-callout">
                 <SectionTitle className="mb-1">Contact</SectionTitle>
                 <a href={`mailto:${c.contactEmail}`} className="flex items-center gap-2 text-accent hover:underline"><Mail className="size-4" />{c.contactEmail}</a>
                 {c.contactPhone && <a href={`tel:${c.contactPhone}`} className="flex items-center gap-2 hover:underline"><Phone className="size-4 text-fg-3" />{c.contactPhone}</a>}
@@ -178,7 +178,7 @@ function ClubBody({ d, reload }: { d: Detail; reload: () => void }) {
                 <p className="pt-1 text-caption text-fg-3">{c.organizationName}</p>
               </Card>
               {canManage && (
-                <Card className="flex flex-wrap gap-2 p-4">
+                <Card className="flex flex-wrap gap-2">
                   <ButtonLink href={`/events/new?club=${c.id}`} size="sm" variant="soft"><CalendarPlus className="size-4" /> New event</ButtonLink>
                   <ButtonLink href={`/create?type=club_announcement&club=${c.id}`} size="sm" variant="soft"><Megaphone className="size-4" /> Announcement</ButtonLink>
                 </Card>
@@ -302,7 +302,7 @@ function ClubPosts({ slug }: { slug: string }) {
   if (error) return <ErrorState error={error} retry={() => mutate()} />;
   if (!items.length) return <Empty icon={<Megaphone />} title="No announcements yet" />;
   return (
-    <div className="space-y-4">
+    <div className="post-stack">
       {items.map((p) => <PostCard key={p.id} post={p} />)}
       {data && data[data.length - 1]?.nextOffset !== null && <div className="flex justify-center"><Button variant="secondary" onClick={() => setSize(size + 1)}>Load more</Button></div>}
     </div>
@@ -325,7 +325,7 @@ function ClubMembers({ slug }: { slug: string }) {
   return (
     <Card className="divide-y divide-line">
       {data.items.map((m) => (
-        <Link key={m.id} href={`/u/${m.nickname}`} className="flex items-center gap-3 p-3.5 hover:bg-surface-2/60">
+        <Link key={m.id} href={`/u/${m.nickname}`} className="row-hover flex items-center gap-3 py-3.5">
           <Avatar src={m.avatarUrl} name={m.nickname} size={40} />
           <span className="flex flex-1 items-center gap-1.5 font-semibold">{m.nickname}<PlanBadge plan={m.plan} /></span>
           {m.role !== "member" && <Badge tone="accent">{m.role === "owner" ? "Owner" : "Manager"}</Badge>}

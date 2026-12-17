@@ -7,6 +7,7 @@ import useSWR from "swr";
 import { Check, Lock, MessageCircle, Rocket, Unlock, X, FileQuestion } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
 import { PostCardView } from "@/components/post/post-card";
+import { SimilarQuestions } from "@/components/questions";
 import { Comments } from "@/components/post/comments";
 import { usePost, type PostCtl } from "@/components/post/use-post";
 import { PromoteDialog } from "@/components/post/promote";
@@ -35,11 +36,11 @@ export function PostView({ id, promotion, sessionId }: { id: string; promotion: 
 
   return (
     <>
-      <PageHeader title="Post" back />
+      <PageHeader width="sm" title="Post" back />
       <PageBody width="sm">
         {notice && <Notice tone={promotion === "success" ? "success" : "warning"} className="mb-4">{notice}</Notice>}
         {isLoading ? (
-          <Card className="space-y-3 p-5"><Skeleton className="h-10 w-48" /><Skeleton className="h-6 w-full" /><Skeleton className="h-64 w-full" /></Card>
+          <Card className="space-y-3"><Skeleton className="h-10 w-48" /><Skeleton className="h-6 w-full" /><Skeleton className="h-64 w-full" /></Card>
         ) : error ? (
           error instanceof ApiError && (error.status === 404 || error.status === 403) ? (
             <Empty icon={<FileQuestion />} title="Post not available" text="It may have been deleted, or it isn't visible to you." action={<ButtonLink href="/home">Back to feed</ButtonLink>} />
@@ -60,15 +61,16 @@ function PostDetail({ initial }: { initial: Post }) {
   const { post, setPost } = ctl;
   return (
     <div className="space-y-6">
-      <PostCardView ctl={ctl} detail />
+      <div className="post-stack"><PostCardView ctl={ctl} detail /></div>
       {post.viewer.isAuthor && <AuthorTools ctl={ctl} />}
       {post.viewer.isAuthor && post.team && <Applications ctl={ctl} />}
       <section>
-        <SectionTitle>Comments · {post.counts.comments}</SectionTitle>
-        <Card className="p-4 sm:p-5">
+        <SectionTitle>{post.type === "question" ? "Answers" : "Comments"} · {post.counts.comments}</SectionTitle>
+        <Card>
           <Comments post={post} onCount={(d) => setPost((p) => ({ ...p, counts: { ...p.counts, comments: Math.max(0, p.counts.comments + d) } }))} />
         </Card>
       </section>
+      {post.type === "question" && <SimilarQuestions postId={post.id} />}
     </div>
   );
 }
@@ -92,7 +94,7 @@ function AuthorTools({ ctl }: { ctl: PostCtl }) {
   return (
     <section>
       <SectionTitle>Your post</SectionTitle>
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Who can see it" value={post.visibility} disabled={busy} onChange={(e) => run({ visibility: e.target.value as Post["visibility"] }, "Visibility updated")}>
             <option value="everyone">Everyone</option>
@@ -154,9 +156,9 @@ function Applications({ ctl }: { ctl: PostCtl }) {
       </SectionTitle>
       <Card className="divide-y divide-line">
         {isLoading ? (
-          <div className="space-y-3 p-4">{[0, 1].map((i) => <Skeleton key={i} className="h-14" />)}</div>
+          <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-14" />)}</div>
         ) : items.length === 0 ? (
-          <p className="p-6 text-center text-callout text-fg-2">No applications yet. Share your post to reach more people.</p>
+          <p className="text-callout text-fg-2">No applications yet. Share your post to reach more people.</p>
         ) : (
           items.map((a) => (
             <div key={a.id} className="flex flex-wrap items-start gap-3 p-4">

@@ -4,6 +4,8 @@
 # next.js
 /.next/
 /out/
+/together-admin/.next/
+/together-admin/test-results/
 next-env.d.ts
 *.tsbuildinfo
 
@@ -47,3 +49,17 @@ next-env.d.ts
 *.keystore
 /release-out/
 /tools/
+
+# Private Firebase service account; never publish.
+.env.firebase-service-account.json
+
+# QA screenshots written by the UI tests (regenerated on each run; not shipped).
+# The three README images directly in docs/screenshots/ stay tracked.
+/docs/screenshots/*/
+
+# Superseded brand concept rounds (kept locally; current brand is docs/brand/together-ring).
+/docs/brand/connection-circle/
+/docs/brand/v2-concepts/
+/docs/brand/v4-concepts/
+/docs/brand/v4-round*/
+/docs/brand/v5-new-identity/

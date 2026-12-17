@@ -75,7 +75,7 @@ function InviteForm({ type, id, onDone }: { type: TargetType; id: string; onDone
   if (!data.friends.length) {
     return (
       <div className="py-6 text-center">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent"><Users className="size-6" /></span>
+        <span className="mx-auto flex size-12 items-center justify-center text-accent"><Users className="size-6" /></span>
         <p className="mt-3 font-semibold">No friends to invite yet</p>
         <p className="mt-1 text-callout text-fg-2">You can invite people once you&apos;re friends on TOGETHER.</p>
         <ButtonLink href="/friends" variant="soft" className="mt-4">Find friends</ButtonLink>
@@ -90,7 +90,7 @@ function InviteForm({ type, id, onDone }: { type: TargetType; id: string; onDone
       </p>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-fg-3" />
-        <input aria-label="Search friends" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" className="h-10 w-full rounded-full border border-line bg-surface-2/60 pr-4 pl-10 text-body outline-none focus:border-accent" />
+        <input aria-label="Search friends" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" className="h-11 w-full rounded-field border border-transparent bg-surface-2 pr-4 pl-10 text-body outline-none focus:border-accent" />
       </div>
       <ul className="max-h-80 space-y-1 overflow-y-auto scrollbar-thin" aria-label="Friends">
         {friends.length === 0 ? (
@@ -114,7 +114,7 @@ function InviteForm({ type, id, onDone }: { type: TargetType; id: string; onDone
                     <span className="block truncate text-micro text-fg-3">@{f.nickname}{f.state === "pending" ? " · asked to join" : ""}</span>
                   </span>
                   {selectable ? (
-                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition", on ? "border-accent bg-accent text-white" : "border-line-strong")}>{on && <Check className="size-3.5" strokeWidth={3} />}</span>
+                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition", on ? "border-accent bg-accent text-on-accent" : "border-line-strong")}>{on && <Check className="size-3.5" />}</span>
                   ) : (
                     <span className="shrink-0 text-micro font-semibold text-fg-3">{STATE_LABEL[f.state as Exclude<State, "available">]}</span>
                   )}

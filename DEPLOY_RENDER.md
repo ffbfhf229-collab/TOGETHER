@@ -1,172 +1,212 @@
 # Deploy TOGETHER with a strict €0 budget
 
-Status, 11 December 2026: the public source repository is
+Status, 11 December 2026: source is public at
 [ffbfhf229-collab/TOGETHER](https://github.com/ffbfhf229-collab/TOGETHER).
-**The backend is not deployed. There is no verified public application URL.**
-Production installers and releases remain unpublished until the shared backend
-has passed the checks below. See [the launch report](TOGETHER_ZERO_COST_LAUNCH_REPORT.md).
+**No public backend has been deployed or verified. No production release is published.**
+See the [current launch report](TOGETHER_ZERO_COST_LAUNCH_REPORT.md).
 
 ## Selected services
 
-| Purpose | Plan | Limits and behavior |
+| Purpose | Selected plan | Behavior |
 |---|---|---|
-| HTTPS web application and API | Render Hobby workspace, **Free** Node web service | 512 MB; sleeps after 15 minutes without inbound traffic; cold starts about a minute. Workspace includes 750 free instance hours. The current account shows 5 GB bandwidth and 500 pipeline minutes per month. |
-| Accounts, posts, messages, clubs and communities | Neon **Free** PostgreSQL, Frankfurt | 1 GB database, 100 CU-hours/month, 5 GB monthly transfer shared with storage/functions. Compute sleeps after 5 minutes idle. At 0.25 CU the allowance covers about 400 active hours/month, not continuous operation. |
-| Uploaded files | Private Neon **Free Object Storage**, Frankfurt | 5 GB storage/project. Private, path-style S3 access through the backend; no public bucket or browser credentials. |
-| Verification and password-reset email | Brevo **Free**, SMTP port 2525 | 300 sends/day, no time limit. Account activation, approved sender and real delivery must be verified. |
-| Source and client distribution | Existing public GitHub repository | Standard GitHub-hosted Actions runners for this public repository; release assets after verification. |
+| HTTPS pages and API | Render Free Node web service in Frankfurt | Temporary disk, idle sleep, cold starts and finite monthly quotas. |
+| Persistent data | Neon Free PostgreSQL 18 in Frankfurt | Direct TLS connection, scale-to-zero and finite compute/storage/transfer quotas. |
+| Registration, login and account emails | Firebase Authentication Spark | Email/password, built-in verification and reset messages. No client Firebase SDK or frontend key. |
+| Profile/post media and private documents | Cloudinary Free | Authenticated raw assets; server-authorized media responses. Finite monthly credits and storage/transfer quotas. |
+| Source/builds/downloads | GitHub Free public repository | Standard public runners; releases gated on verified backend acceptance. |
 
-Provider sources checked on 11 December 2026:
-[Render Free](https://render.com/docs/free), [Neon pricing](https://neon.com/pricing),
-[Neon S3 compatibility](https://neon.com/docs/storage/s3-compatibility),
-[Brevo Free limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan),
-[Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP).
+Use Free/Spark only, without cards, billing activation, trials or paid upgrades.
+The deployment uses no separate SMTP provider. Published plan details:
+[Render](https://render.com/docs/free), [Neon](https://neon.com/pricing),
+[Firebase Authentication limits](https://firebase.google.com/docs/auth/limits),
+[Cloudinary](https://cloudinary.com/pricing).
+Free allowances do not provide unlimited capacity or guaranteed availability.
+Do not add keep-alive pings to prevent provider sleep. Background jobs stop while
+the web service sleeps. PostgreSQL LISTEN connections can consume active compute.
 
-These are permanent free plans, subject to provider limits and future changes.
-Keep **no payment method**, paid add-ons, credits, trials or automatic upgrades.
-Render documents suspension/build blocking instead of overage billing without a
-payment method. Neon Free suspends compute at monthly compute/transfer limits;
-storage growth fails at its capacity limit. Check usage before inviting users.
-Do not upgrade when a quota is reached; keep the service paused or reduce usage.
+## Provider configuration
 
-Render explicitly advises against relying on its Free service for production.
-This architecture can support a small public service within its allowances; it
-cannot promise uninterrupted availability, an SLA or unlimited growth at €0.
-Sleeping also stops scheduled maintenance/reminders. Do not add keep-alive pings.
-Persistent data stays in Neon rather than Render's temporary filesystem.
+The Neon project is `ancient-mud-68128815`, production branch
+`br-old-shadow-bhej5t2w`, database `neondb`. Connection pooling must stay off:
+realtime updates use PostgreSQL LISTEN/NOTIFY. Keep `sslmode=require`; the app
+upgrades remote connections to certificate-verified TLS. The startup migrator
+creates `together_app` with no superuser or RLS bypass. The public application
+cannot access the separate owner-admin schema.
 
-Render Free PostgreSQL is excluded because it expires after 30 days. Supabase
-Free is an alternative (500 MB PostgreSQL, 1 GB storage, inactivity pausing), but
-its custom app role/session-pooler compatibility still needs validation. The
-current app uses PostgreSQL LISTEN/NOTIFY and needs a direct/session connection.
-Cloudflare R2, paid disks, paid Render instances, Neon Launch, new domains,
-Apple memberships and live payment processing are outside the €0 deployment.
+Firebase project `together-6e20b` has email/password enabled. Use its dedicated
+`together-auth` service account with Firebase Authentication Admin only.
+The owner approved one replacement key, now created. Google reports the filename
+`together-6e20b-26f9cdd032a0.json`, but the browser returned no download path and
+the file has not been recovered locally. Locate this exact download; do not
+create another key automatically. Never commit or display its JSON.
+The registered web app provides a REST API key used only by the backend.
+After Render assigns a real HTTPS hostname, add that exact hostname to Firebase
+Authentication's authorized domains. The server sends exact-origin continue
+URLs. Built-in Firebase email action pages handle verification/reset; users can
+then return to TOGETHER. Test actual receipt and completion before launch.
 
-## 1. Owner account steps
+Cloudinary credentials stay on the server. The adapter uploads authenticated raw
+assets, never unsigned public media. `/api/media/[id]` applies the app's existing
+visibility and conversation permissions before proxying bytes. Image decoding,
+re-encoding, metadata removal and format checks remain active. Cloudinary uploads
+are capped at 10 MiB after processing. Private verification documents remain
+encrypted with the existing document key. Provider signed delivery URLs and
+credentials are never returned to clients.
 
-Render is signed in on Hobby with no card. Neon and Brevo sign-in pages are open.
-The owner must complete passwords, email verification, terms and any CAPTCHA.
-Neon's GitHub authorization should identify **ffbfhf229-collab** and requests
-read-only email access. Do not use any canceled GitHub account or other repository.
-Do not paste connection strings, SMTP keys or passwords into chat or GitHub.
+A fresh cloud database starts empty. No local members or files are copied by
+provisioning. Existing local accounts are not automatically linked by email.
+Any migration of real accounts requires a backed-up procedure that proves
+identity ownership and preserves private media and document encryption keys.
 
-## 2. Provision persistent PostgreSQL and uploads
+## Render Free creation
 
-In Neon Free, create a project named `together`, AWS Frankfurt, PostgreSQL 18.
-Keep its compute at the smallest supported size and scale-to-zero enabled.
-Do not enable AI Gateway, prepaid credits, paid restore options or an upgrade.
-Copy the owner PostgreSQL connection string with **connection pooling off**.
-Keep `sslmode=require` (the app upgrades this to verified TLS); never disable
-certificate verification. The host migrator creates the unprivileged
-`together_app` login and applies the existing ordered SQL migrations.
-
-Create a **private** Object Storage bucket in the same project/region. Record
-its exact endpoint, region, bucket and scoped credentials in a password manager.
-Use path-style S3 addressing. The application's own startup self-test must
-successfully write, read, HEAD, range-read and remove its temporary test object.
-Documentation compatibility alone does not count as a successful storage test.
-
-A new cloud database starts empty. Existing local accounts and files stay intact
-locally. Moving real local member data requires a separate backed-up migration,
-including database records, private media and the **existing** document encryption
-key. Never seed the public database with screenshot/test accounts or publish a
-local database backup. This deployment does not silently copy local member data.
-
-## 3. Configure real verification email
-
-In Brevo Free, activate transactional SMTP and verify a sender you control.
-Use `smtp-relay.brevo.com`, port **2525**, the displayed SMTP login and an
-**SMTP key**, not an API key. Keep STARTTLS required. Ordinary SMTP ports 25,
-465 and 587 are blocked on Render Free. No paid sender domain is assumed;
-confirm what Brevo permits for the owner's verified address before launch.
-A dashboard login or SMTP authentication alone does not prove delivery.
-
-## 4. Create only the Free Render web service
-
-Render New → Web Service → the verified repository
-`ffbfhf229-collab/TOGETHER`, branch `main`, root directory blank (the repository
-root is already the original `04_APP`). Select Node, Frankfurt, **Free**.
+Verify the repository is **ffbfhf229-collab/TOGETHER**, branch `main`, root blank.
+Select **Free $0/month** explicitly, region Frankfurt, and no paid disk/database.
 
 - Build: `npm ci --no-audit --no-fund && npm run build`
 - Start: `node --max-old-space-size=384 scripts/render-start.mjs`
 - Health path: `/api/health`
-- Node version: `24`
 
-The checked-in `render.yaml` is an alternative Blueprint with the same Free
-settings and no committed secrets. Do not use `render.production.example.yaml`;
-it is an unapplied historical paid example. If any setup asks for a card or
-paid service, stop that setup instead of accepting it.
-
-Enter these values only in Render's environment/secret fields:
+Use protected Render environment fields for these values. They are server-only,
+except the optional public STUN URL. Do not copy secrets into GitHub variables,
+public reports, screenshots, build arguments or browser code.
 
 | Variable | Value/source |
 |---|---|
-| `NODE_VERSION` | `24` |
+| `NODE_VERSION`, `PORT` | `24`, `10000` |
 | `DATABASE_MODE` | `external` |
-| `DATABASE_ADMIN_URL` | Exact Neon owner connection string, pooling off, TLS enabled |
-| `DB_APP_PASSWORD` | Unique random 32-byte secret; keep stable |
+| `DATABASE_ADMIN_URL` | Exact Neon direct owner connection, verified TLS |
+| `DB_APP_PASSWORD` | Unique protected application-role password |
 | `DB_POOL_MAX` | `8` |
-| `SESSION_SECRET` | Unique random 32-byte secret; keep stable |
-| `DOCUMENT_ENCRYPTION_KEY` | Existing protected 32-byte key when migrating documents; a new random key only for a new empty installation |
-| `STORAGE_DRIVER` | `s3` |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` | Exact Neon bucket values |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Private scoped storage credentials |
-| `S3_FORCE_PATH_STYLE` | `true` |
-| `SMTP_HOST`, `SMTP_PORT` | `smtp-relay.brevo.com`, `2525` |
-| `SMTP_USER`, `SMTP_PASS` | Brevo SMTP login/key |
-| `SMTP_REQUIRE_TLS` | `true` |
-| `MAIL_FROM` | Approved verified sender, e.g. TOGETHER plus the owner's verified address |
-| `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | Actual operator details; these are displayed in legal pages |
-| `LOW_MEMORY_MODE` | `1` |
-| `DATA_DIR` | `/tmp/together` (scratch files only; never persistent uploads/database) |
-| `CLIENT_IP_HEADER`, `TRUSTED_PROXY_HOPS` | `cf-connecting-ip`, `3`; verify actual trusted proxy behavior before wider use |
-| `NEXT_PUBLIC_STUN_URLS` | Optional existing Google STUN URL from `render.yaml`; no paid TURN service |
+| `SESSION_SECRET` | Stable random secret of at least 32 characters |
+| `DOCUMENT_ENCRYPTION_KEY` | Existing 32-byte document key, 64 hex characters |
+| `AUTH_PROVIDER` | `firebase` |
+| `FIREBASE_PROJECT_ID` | `together-6e20b` |
+| `FIREBASE_API_KEY` | Private server REST configuration |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Approved dedicated service account JSON |
+| `STORAGE_DRIVER` | `cloudinary` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Exact private provider values |
+| `LOW_MEMORY_MODE`, `DATA_DIR` | `1`, `/tmp/together` (scratch files only) |
+| `CLIENT_IP_HEADER`, `TRUSTED_PROXY_HOPS` | `cf-connecting-ip`, `3`; verify actual host behavior |
+| `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | Real public operator/contact details |
 
-Leave `DATABASE_URL` unset: it is derived as `together_app` from the admin URL.
-Leave Stripe credentials, `ALLOW_EPHEMERAL_UPLOADS`, `ALLOW_INSECURE_APP_URL`,
-`DATABASE_SSL_VERIFY=false` and `SMTP_REQUIRE_TLS=false` unset. Do not force
-`MAIL_TRANSPORT=outbox`. Core social features do not require payment processing;
-features that require an active paid club plan retain their existing restrictions.
+Leave `DATABASE_URL` unset so the app derives its unprivileged connection.
+Leave emulator settings, local auth, SMTP credentials and live Stripe keys unset.
+`RENDER_EXTERNAL_URL` supplies the real assigned origin at build and runtime.
+The startup uses it when `APP_URL` is unset. Never invent an onrender.com URL.
+Once verified, record the exact origin in production client configurations and
+GitHub's `TOGETHER_APP_URL`. All clients use this single origin; no separate
+permissive CORS configuration is needed.
 
-`APP_URL` is derived from Render's actual `RENDER_EXTERNAL_URL`. Do not guess or
-pre-fill a deployment address. Once a service exists, confirm its assigned HTTPS
-origin in the dashboard and test that exact address. All clients share it.
+## Startup and acceptance
 
-The start command refuses local/HTTP/placeholder application URLs, local or
-unverified database connections, local S3 endpoints, ephemeral uploads, missing
-mail credentials, blocked SMTP ports and disabled mail TLS. It then checks
-migrations, RLS, real storage operations and SMTP authentication before serving.
 `node scripts/render-start.mjs --config-check` validates fields without network
-access; `--check` runs provider checks without starting Next.js. These commands
-consume the current process environment; they do not print secret values.
+access. Actual startup applies pending transactional migrations, validates the
+least-privilege app role/RLS, tests real private Cloudinary upload/read/HEAD/range/
+anonymous denial/delete, and checks Firebase Auth Admin connectivity. It stops
+on failure. None of these checks alone proves public email delivery.
 
-## 5. Public acceptance checks before releases
+Before enabling release publication, record actual results for:
 
-Record the actual URL and dated results in the launch report. Until these pass,
-keep GitHub production Releases unpublished and `TOGETHER_APP_URL` unset.
+1. Public HTTPS health, registration and received verification email.
+2. Login on two devices, logout, reset email/password and session invalidation.
+3. Profiles/interests/feed/posts/comments/reactions/search/notifications.
+4. Messaging, private-media isolation, communities and permitted club workflows.
+5. Image upload, authorized reads, non-owner denial, and persistence after redeploy.
+6. Shared database accounts, unprivileged-role isolation and a protected backup.
+7. PWA manifest/icons, offline fallback, install/update behavior and iPhone Safari.
+8. Actual quotas and Free/Spark/no-card status on every provider.
+9. Rebuilt native packages, signatures/checksums and working public download links.
 
-1. Request `/api/health` over HTTPS: HTTP 200, `ok: true` from a live database
-   query; confirm `/api/manifest`, service worker, icons and no localhost links.
-2. Create two owner-controlled test accounts through public registration. Receive
-   real verification mail, verify, log out/in, and test password reset. Check
-   HTTPS Secure/HttpOnly/SameSite session cookies; never log codes or tokens.
-3. Sign into one account on two devices. Check the same profile/posts and separate
-   device sessions. Have the other account exchange direct/group messages; test
-   access boundaries, realtime delivery and a reconnect after a cold start.
-4. Create a post, community and allowed club workflow. Confirm visibility,
-   membership and moderation rules; retain existing plan restrictions.
-5. Upload an image and a private document. Confirm owner access and denial for
-   unauthorized users. Confirm the storage self-test and least-privilege RLS
-   checks in deploy logs, without copying credentials into evidence.
-6. Restart/redeploy the Render service, wait for a healthy deployment, then check
-   the same accounts, posts, messages, community and files still exist. Test a
-   normal sleep/wake cycle and record cold-start behavior.
-7. Export an encrypted local backup, test a restore in an isolated database, and
-   keep its private encryption key separate. Never commit backups or user data.
-8. Check Render/Neon/Brevo usage and Free/no-card status. No SMTP delivery, private
-   storage or persistence result may be inferred from local tests alone.
+The `firebase-auth` GitHub Actions job runs the Auth Emulator with the explicit
+`demo-together` project and no real credentials. To run it locally:
 
-Only after successful backend validation, set the GitHub repository variable
-`TOGETHER_APP_URL` to that exact verified HTTPS origin, rebuild every client,
-verify installation/startup and review the draft release evidence. Production
-publication remains on hold under the owner's latest instruction.
+```sh
+npm install --prefix tools/firebase-emulator firebase-tools@15.39.0 --ignore-scripts --no-audit --no-fund
+node tools/firebase-emulator/node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth --project demo-together --config tests/firebase-emulator.json "node tests/firebase-auth.test.mjs"
+```
+
+Local Auth Emulator tests use a fresh local PostgreSQL database and test-only
+identities. They prove regression behavior, not cloud email delivery or public
+backend acceptance.
+
+## Payments (optional, later)
+
+The €0 deployment runs on FREE only: with no `STRIPE_*` variables every member
+is on FREE and the pricing page says paid plans aren't on sale yet. Stripe has
+no monthly fee; it only takes a fee per payment. To sell the paid plans:
+
+1. The Products already exist in Stripe: TOGETHER PREMIUM `prod_VpP9YJqJHnrvP9`
+   and TOGETHER CLUB `prod_VpP9IYrhvi4Gli` (set in `render.yaml` and
+   `.env.local`). From the Stripe account that holds them (Dashboard → Developers
+   → API keys, same test/live mode as the Products), copy the secret key into
+   `04_APP/.env.local` as `STRIPE_SECRET_KEY`, then run `npm run stripe:setup`.
+   By default it only reads: it checks both Products and writes the matching
+   active recurring Price IDs (`STRIPE_PRICE_PREMIUM_MONTHLY`,
+   `STRIPE_PRICE_PREMIUM_YEARLY`, `STRIPE_PRICE_CLUB_MONTHLY`, …) into
+   `.env.local`. It never creates Products and never guesses: with several
+   candidate Prices it stops and asks for `--premium-monthly-price=price_…`
+   (and the same for the other slots). A missing Price is created only with
+   `-- --create-missing` (monthly €2.99 / €9.99; yearly only when you give
+   `--premium-yearly=<cents>`). A live key may read; creating anything in live
+   mode also needs `--live`.
+2. In Stripe → Developers → Webhooks, add the endpoint
+   `<your verified Render origin>/api/stripe/webhook` with the events listed in
+   `scripts/stripe-setup.mjs` (`WEBHOOK_EVENTS`), or run
+   `npm run stripe:setup -- --webhook` with `APP_URL` set to that origin.
+3. In Render → the service → Environment, add `STRIPE_SECRET_KEY`,
+   `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRODUCT_PREMIUM`,
+   `STRIPE_PRICE_PREMIUM_MONTHLY` (and `STRIPE_PRICE_PREMIUM_YEARLY`),
+   `STRIPE_PRODUCT_CLUB`, `STRIPE_PRICE_CLUB_MONTHLY`. Optional:
+   `STRIPE_PORTAL_CONFIGURATION`. Keep `STRIPE_PRICE_PLUS` / `STRIPE_PRICE_MASTER`
+   set while anyone still pays for those earlier plans.
+4. Redeploy. Admin → Subscriptions shows each plan as on sale only once its
+   Price is confirmed in Stripe, and lists incoming webhook events.
+
+Live keys (`sk_live_…`) are refused unless `STRIPE_ALLOW_LIVE=1` is set on purpose.
+
+## Domain, HTTPS, search engines and app install
+
+- **HTTPS.** Render serves the `….onrender.com` address over HTTPS by itself.
+  `next.config.ts` adds HSTS only when the build sees an `https://` origin, from
+  `APP_URL` or `RENDER_EXTERNAL_URL`.
+- **Own domain (later).**
+  1. In Render, open the service, then Settings → Custom Domains. Add the
+     domain and create the DNS records Render shows. Render issues the
+     certificate.
+  2. Set `APP_URL=https://<your domain>` and redeploy. The value is built into
+     `robots.txt`, `sitemap.xml`, e-mail links and HSTS, so a new build is
+     needed.
+  3. Add the domain to Firebase → Authentication → Authorized domains.
+  4. If payments are on, move the Stripe webhook endpoint to the new origin.
+- **Google.** Only public pages are listed in `robots.txt`: `/`, `/download`,
+  `/signup`, `/login` and `/legal/`. Member areas and `/api/` are disallowed.
+  The sitemap is served at `/sitemap.xml`. Once the final domain is live:
+  1. Verify it in Google Search Console with a DNS TXT record.
+  2. Submit `<origin>/sitemap.xml`.
+
+  On Render Free the service sleeps when idle, so the first request after a
+  pause is slow.
+- **Install as an app (PWA).** The manifest is served at `/api/manifest`; the
+  service worker is `/sw.js`, with `/offline.html` as the offline page. The
+  service worker is registered only in production builds and in a secure
+  context (HTTPS). Check install and update on Android Chrome, and "Add to Home
+  Screen" on iPhone Safari (acceptance item 7).
+- **Owner console.** `together-admin` is not part of this Blueprint and is not
+  deployed. To host it later, see `together-admin/README.md` → Production: it
+  needs its own private service with an `https://` `ADMIN_URL`,
+  `ADMIN_ALLOWED_IPS`, its own secrets, and the owner's strong password and 2FA
+  set up before the first start.
+
+## Limitations
+
+Firebase handles account emails only. Other custom SMTP notifications are not
+configured; in-app notifications remain. Parental consent uses a shareable
+one-time link and requires the named guardian's verified adult account before
+showing the request or accepting a decision. A child cannot approve their own
+request. The existing jurisdiction/age policy still needs owner legal review.
+
+Payments are unconfigured. TURN relay service, guaranteed cross-network calling,
+continuous background scheduling and unlimited media are not provided by this
+free setup. The owner-admin app remains separate and is not publicly deployed.
+Production releases stay unpublished until the real shared backend is tested.

@@ -29,7 +29,7 @@ export function AdminUser({ id }: { id: string }) {
   const { data, error, isLoading, mutate } = useSWR<Detail>(`/api/admin/users/${id}`);
   const [dialog, setDialog] = useState<"suspend" | "ban" | "grant" | "birth" | null>(null);
   const [days, setDays] = useState(7);
-  const [grant, setGrant] = useState({ plan: "plus", days: 30, note: "" });
+  const [grant, setGrant] = useState({ plan: "premium", days: 30, note: "" });
   const [birth, setBirth] = useState("");
   const [confirmRole, setConfirmRole] = useState<string | null>(null);
   const act = async (body: Record<string, unknown>) => {
@@ -52,7 +52,7 @@ export function AdminUser({ id }: { id: string }) {
     <AdminPage title={u.nickname ?? u.email} subtitle="Member details" width="lg">
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <div className="space-y-5">
-          <Card className="p-5">
+          <Card>
             <div className="flex items-start gap-4">
               <Avatar src={u.avatarUrl} name={u.nickname ?? u.email} size={64} />
               <div className="min-w-0 flex-1">
@@ -83,7 +83,7 @@ export function AdminUser({ id }: { id: string }) {
             {u.bio && <p className="mt-4 border-t border-line pt-3 text-callout text-fg-2">{u.bio}</p>}
           </Card>
 
-          <Card className="p-5">
+          <Card>
             <SectionTitle>Reports about this member</SectionTitle>
             {!data.reports.length ? <p className="text-callout text-fg-2">None.</p> : (
               <ul className="divide-y divide-line text-callout">
@@ -97,7 +97,7 @@ export function AdminUser({ id }: { id: string }) {
             )}
           </Card>
 
-          <Card className="p-5">
+          <Card>
             <SectionTitle>History</SectionTitle>
             {!data.history.length ? <p className="text-callout text-fg-2">No staff actions yet.</p> : (
               <ul className="space-y-2 text-caption">
@@ -110,7 +110,7 @@ export function AdminUser({ id }: { id: string }) {
         </div>
 
         <div className="space-y-5">
-          <Card className="space-y-2 p-5">
+          <Card className="space-y-2">
             <SectionTitle>Actions</SectionTitle>
             {self ? <p className="text-callout text-fg-2">You can&apos;t moderate your own account.</p> : (
               <div className="flex flex-wrap gap-2">
@@ -123,7 +123,7 @@ export function AdminUser({ id }: { id: string }) {
             )}
           </Card>
           {isAdmin && !self && (
-            <Card className="p-5">
+            <Card>
               <SectionTitle>Role</SectionTitle>
               <Select aria-label="Role" value={u.role} onChange={(e) => setConfirmRole(e.target.value)}>
                 <option value="user">Member</option>
@@ -132,7 +132,7 @@ export function AdminUser({ id }: { id: string }) {
               </Select>
             </Card>
           )}
-          <Card className="p-5">
+          <Card>
             <SectionTitle action={isAdmin && !self ? <Button size="sm" variant="soft" onClick={() => setDialog("grant")}>Grant plan</Button> : undefined}>Subscriptions</SectionTitle>
             {!data.subscriptions.length ? <p className="text-callout text-fg-2">None.</p> : (
               <ul className="divide-y divide-line text-callout">
@@ -162,7 +162,8 @@ export function AdminUser({ id }: { id: string }) {
       </PromptDialog>
       <Modal open={dialog === "grant"} onClose={() => setDialog(null)} title="Grant a plan" size="sm">
         <div className="space-y-4">
-          <Select label="Plan" value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}><option value="plus">Plus</option><option value="master">Master</option></Select>
+          <Select label="Plan" value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}><option value="premium">TOGETHER PREMIUM</option></Select>
+          <p className="text-caption text-fg-3">TOGETHER CLUB is tied to a verified club and is only bought through Stripe by the club owner.</p>
           <Input label="Days" type="number" min={1} max={3650} value={grant.days} onChange={(e) => setGrant({ ...grant, days: Number(e.target.value) })} />
           <Input label="Note" optional value={grant.note} onChange={(e) => setGrant({ ...grant, note: e.target.value })} placeholder="Giveaway, support case…" />
           <Button block onClick={() => act({ action: "grant_plan", plan: grant.plan, days: grant.days, note: grant.note })}>Grant</Button>

@@ -19,8 +19,7 @@ export default async function DownloadPage() {
   return (
     <Providers>
     <div className="min-h-dvh">
-      <div aria-hidden className="ambient" />
-      <header className="glass sticky top-0 z-40 border-b border-[var(--glass-edge)]">
+      <header className="glass sticky top-0 z-40 border-b border-line">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-5">
           <Link href={user ? "/home" : "/"} aria-label="TOGETHER"><Logo /></Link>
           <div className="ml-auto flex items-center gap-2">

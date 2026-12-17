@@ -9,7 +9,7 @@ import { CalendarPlus, LocateFixed, MapPin, Plus, Search, Sparkles, Users } from
 import { PageBody, PageHeader } from "@/components/shell";
 import { Avatar, Button, ButtonLink, Chip, Empty, ErrorState, Input, InterestIcon, Select, Skeleton, Tabs } from "@/components/ui/core";
 import { ActivityCard } from "@/components/activity-card";
-import { HeroBand } from "@/components/motion";
+import { PageLead } from "@/components/motion";
 import { useInterests } from "@/components/pickers";
 import { plural } from "@/lib/format";
 import { ACTIVITY_CATEGORIES, ACTIVITY_WHEN, type ActivityScope, type ActivityWhen } from "@/lib/constants";
@@ -75,19 +75,17 @@ export default function ActivitiesPage() {
 
   return (
     <>
-      <PageHeader title="Activities" subtitle="Play, watch, study or make something together" bell actions={<ButtonLink href={createHref} size="sm"><Plus className="size-4" /> New<span className="max-sm:hidden"> activity</span></ButtonLink>} />
+      <PageHeader width="xl" title="Activities" lead bell actions={<ButtonLink href={createHref} size="sm"><Plus className="size-4" /> New<span className="max-sm:hidden"> activity</span></ButtonLink>} />
       <PageBody width="xl">
-        <HeroBand
+        <PageLead
           image="/landing/football_5aside.webp"
           alt="Friends playing five-a-side football in the evening"
-          eyebrow="Activities"
-          title="Find something to do."
-          accent="Find people to do it with."
+          title="Find something to do. Find people to do it with."
           text="Football on Saturday, a study session before exams, a ride along the river: every activity here was posted by a real member, and you join by asking the host."
           actions={
             <>
-              <ButtonLink href={createHref} size="lg" variant="inverted" className="!bg-white !text-[#0b0d12]"><CalendarPlus className="size-[18px]" /> Start an activity</ButtonLink>
-              <Button size="lg" variant="ghost" className="text-white hover:bg-white/10" onClick={() => setScope("joined")}>What I joined</Button>
+              <ButtonLink href={createHref} variant="accent"><CalendarPlus className="size-[18px]" /> Start an activity</ButtonLink>
+              <Button variant="secondary" onClick={() => setScope("joined")}>What I joined</Button>
             </>
           }
         />
@@ -100,7 +98,7 @@ export default function ActivitiesPage() {
             {ACTIVITY_CATEGORIES.map((c) => {
               const i = interests?.find((x) => x.id === c.id);
               return (
-                <Chip key={c.id} selected={category === c.id} color={i?.color} onClick={() => setCategory(category === c.id ? "" : c.id)} className="shrink-0">
+                <Chip key={c.id} selected={category === c.id} onClick={() => setCategory(category === c.id ? "" : c.id)} className="shrink-0">
                   {i && <span style={{ color: i.color }} className="inline-flex"><InterestIcon name={i.icon} /></span>}
                   {c.label}
                 </Chip>
@@ -194,7 +192,6 @@ function PeopleInto({ interestId, label }: { interestId: string; label: string }
     <section aria-labelledby="people-into" className="mt-10">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
-          <p className="text-overline-label">Shared interest</p>
           <h2 id="people-into" className="text-title-3 font-semibold">People into {label.toLowerCase()}</h2>
         </div>
         <Link href="/friends?tab=discover" className="text-callout font-semibold text-accent hover:underline">Find more people</Link>
@@ -202,7 +199,7 @@ function PeopleInto({ interestId, label }: { interestId: string; label: string }
       <ul className="fade-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 scrollbar-none sm:mx-0 sm:px-0">
         {people.map((p, i) => (
           <li key={p.id} className="reveal w-40 shrink-0" style={{ "--i": i } as React.CSSProperties}>
-            <Link href={`/u/${p.nickname}`} className="surface lift press flex h-full flex-col items-center gap-2 rounded-[var(--radius-card)] p-4 text-center">
+            <Link href={`/u/${p.nickname}`} className="frame lift press flex h-full flex-col items-center gap-2 rounded-[var(--radius-card)] p-4 text-center">
               <Avatar src={p.avatarUrl} name={p.nickname} size={56} />
               <span className="w-full truncate text-callout font-semibold">{p.displayName || p.nickname}</span>
               <span className="w-full truncate text-micro text-fg-3">@{p.nickname}{p.city ? ` · ${p.city}` : ""}</span>

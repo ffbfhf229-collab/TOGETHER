@@ -1,0 +1,17 @@
+{
+  "name": "together-admin-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TOGETHER private administration desktop",
+  "author": "TOGETHER",
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "package:win": "node scripts/build.cjs",
+    "start": "electron ."
+  },
+  "dependencies": { "selfsigned": "5.5.0", "postgres": "3.4.11" },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.1" },
+  "overrides": { "tar": "8.1.7", "glob": "15.0.3", "minimatch": "11.0.12" }
+}

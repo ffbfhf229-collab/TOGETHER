@@ -21,7 +21,7 @@ export function FriendPicker({ exclude = [], selected, onChange }: { exclude?: s
     <div>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-fg-3" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" className="h-10 w-full rounded-full border border-line bg-surface-2/60 pr-4 pl-10 text-body outline-none focus:border-accent" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" className="h-11 w-full rounded-field border border-transparent bg-surface-2 pr-4 pl-10 text-body outline-none focus:border-accent" />
       </div>
       <div className="max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
         {isLoading ? (
@@ -35,7 +35,7 @@ export function FriendPicker({ exclude = [], selected, onChange }: { exclude?: s
               <button key={f.id} type="button" onClick={() => onChange(on ? selected.filter((x) => x !== f.id) : [...selected, f.id])} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-surface-2">
                 <Avatar src={f.avatarUrl} name={f.nickname} size={40} />
                 <span className="flex-1 font-semibold">{f.nickname}</span>
-                <span className={cn("flex size-6 items-center justify-center rounded-full border-2 transition", on ? "border-accent bg-accent text-white" : "border-line-strong")}>{on && <Check className="size-3.5" strokeWidth={3} />}</span>
+                <span className={cn("flex size-6 items-center justify-center rounded-full border-2 transition", on ? "border-accent bg-accent text-on-accent" : "border-line-strong")}>{on && <Check className="size-3.5" />}</span>
               </button>
             );
           })

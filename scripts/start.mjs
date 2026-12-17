@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import net from "node:net";
 import { spawn, spawnSync } from "node:child_process";
 import { APP_DIR, ROOT_DIR, ENV_FILE, ENV_EXAMPLE, readEnvFile, setEnvValues, secret, hexSecret, dataDir, log, color } from "./lib/env.mjs";
 
@@ -83,7 +84,18 @@ function run(cmd, cmdArgs, opts = {}) {
 }
 
 // ── 1 · Node.js and dependencies ────────────────────────────────────────────
-function stepDependencies() {
+// Is something listening on this local port (the bundled database or a TOGETHER server)?
+function portOpen(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: "127.0.0.1", port });
+    const done = (open) => { socket.destroy(); resolve(open); };
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+    socket.setTimeout(800, () => done(false));
+  });
+}
+
+async function stepDependencies() {
   log.step(1, TOTAL, "Checking Node.js and dependencies");
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 20 || (major === 20 && minor < 9)) {
@@ -99,9 +111,34 @@ function stepDependencies() {
   const missing = required.filter((m) => !fs.existsSync(path.join(APP_DIR, "node_modules", m, "package.json")));
   if (want !== have || missing.length) {
     log.info(missing.length ? `Installing dependencies (missing: ${missing.join(", ")})…` : "Updating dependencies…");
+    // npm ci deletes node_modules first. On Windows the files of a running database or server are locked,
+    // so the delete stops half-way and leaves node_modules broken. Never reinstall under a running TOGETHER.
+    const cfg = fs.existsSync(ENV_FILE) ? readEnvFile() : {};
+    const busy = [];
+    if (await portOpen(Number(cfg.DB_PORT || 54329))) busy.push(`the database (port ${cfg.DB_PORT || 54329})`);
+    if (await portOpen(Number(cfg.PORT || 3000))) busy.push(`the app (port ${cfg.PORT || 3000})`);
+    if (busy.length) {
+      return fail(`TOGETHER is still running (${busy.join(" and ")}), so its dependencies can't be updated now.`, "Close the other TOGETHER window (or stop the running database), then run START_TOGETHER.bat again.");
+    }
+    // Only one window installs at a time: a second launcher would delete the files the first is writing.
+    const lockFile = path.join(APP_DIR, ".deps-install.lock");
+    let fd;
+    try {
+      fd = fs.openSync(lockFile, "wx");
+    } catch {
+      const pid = Number(fs.readFileSync(lockFile, "utf8"));
+      let alive = false;
+      try { if (pid) { process.kill(pid, 0); alive = true; } } catch { /* stale lock */ }
+      if (alive) return fail("Another TOGETHER window is installing dependencies.", "Wait for that window to finish and use it, then close this one.");
+      fs.rmSync(lockFile, { force: true });
+      fd = fs.openSync(lockFile, "wx");
+    }
+    fs.writeSync(fd, String(process.pid));
+    fs.closeSync(fd);
     const res = run("npm", ["ci", "--no-audit", "--no-fund", "--loglevel=error"]);
+    fs.rmSync(lockFile, { force: true });
     if (res.status !== 0) {
-      fail("Installing dependencies failed.", "Check your internet connection and run START_TOGETHER.bat again.\nIf it keeps failing, delete 04_APP/node_modules and try again.");
+      return fail("Installing dependencies failed.", "Check your internet connection and run START_TOGETHER.bat again.\nIf it keeps failing, delete 04_APP/node_modules and try again.");
     }
     fs.writeFileSync(stampFile, want);
   }
@@ -160,12 +197,17 @@ function stepEnvironment() {
   for (const [k, v] of Object.entries(env)) if (process.env[k] === undefined || process.env[k] === "") process.env[k] = v;
   log.ok(`App URL ${env.APP_URL}`);
 
-  const stripeKeys = ["STRIPE_SECRET_KEY", "STRIPE_PRICE_PLUS", "STRIPE_PRICE_MASTER", "STRIPE_PRICE_CLUB"];
-  if (stripeKeys.every((k) => env[k])) {
-    log.ok(`Stripe ${env.STRIPE_SECRET_KEY.startsWith("sk_live") ? color.yellow("LIVE mode") : "test mode"} configured`);
-    if (!env.STRIPE_WEBHOOK_SECRET) log.warn("STRIPE_WEBHOOK_SECRET is empty: renewals and cancellations made in Stripe will not sync (see README).");
+  // FREE works without Stripe. A paid plan is sold only with the key, webhook secret, its Product id and a Price id.
+  const onSale = [
+    env.STRIPE_PRODUCT_PREMIUM && (env.STRIPE_PRICE_PREMIUM_MONTHLY || env.STRIPE_PRICE_PREMIUM_YEARLY) ? "TOGETHER PREMIUM" : null,
+    env.STRIPE_PRODUCT_CLUB && (env.STRIPE_PRICE_CLUB_MONTHLY || env.STRIPE_PRICE_CLUB_YEARLY || env.STRIPE_PRICE_CLUB) ? "TOGETHER CLUB" : null,
+  ].filter(Boolean);
+  if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && onSale.length) {
+    log.ok(`Stripe ${env.STRIPE_SECRET_KEY.startsWith("sk_live") ? color.yellow("LIVE mode") : "test mode"}: ${onSale.join(" and ")} on sale`);
+  } else if (env.STRIPE_SECRET_KEY) {
+    log.warn("Stripe is only partly configured: paid plans need STRIPE_WEBHOOK_SECRET, STRIPE_PRODUCT_* and STRIPE_PRICE_*_MONTHLY (npm run stripe:setup). FREE works.");
   } else {
-    log.warn("Stripe is not configured: paid plans show as unavailable until you add the keys (README → Connect Stripe).");
+    log.ok("Payments off: everyone is on FREE until Stripe is configured (docs/PREMIUM_AND_LAUNCH_REPORT.md).");
   }
   if (env.SMTP_HOST) log.ok(`E-mail via ${env.SMTP_HOST}`);
   else if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) log.ok("E-mail via Gmail (smtp.gmail.com:465). Test it with: npm run mail:test -- you@example.com");
@@ -300,7 +342,7 @@ async function stepServer(env) {
 }
 
 banner();
-stepDependencies();
+await stepDependencies();
 const env = stepEnvironment();
 await stepDatabase(env);
 await stepMigrations(env);

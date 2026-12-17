@@ -3,6 +3,7 @@ import { profileUpdateSchema } from "@/lib/validation";
 import { checkText } from "@/server/moderation";
 import { setInterests, checkBio, assertOwnMedia } from "@/server/profiles";
 import { mediaUrl } from "@/server/storage";
+import { resolvePlace } from "@/server/places";
 import { forbidden, badRequest, conflict } from "@/server/errors";
 import { hasProfileExtras } from "@/lib/constants";
 import type { Interest } from "@/lib/types";
@@ -11,11 +12,11 @@ import type { Interest } from "@/lib/types";
 export const GET = handler({ auth: "user" }, async ({ user, db }) => {
   return db(async (tx) => {
     const [p] = await tx<{
-      nickname: string; display_name: string | null; bio: string; avatar_id: string | null; cover_id: string | null; accent: string | null; city: string | null;
+      nickname: string; display_name: string | null; bio: string; avatar_id: string | null; cover_id: string | null; accent: string | null; city: string | null; city_id: number | null;
       country_code: string | null; languages: string[]; gender: string; goals: string[]; pinned_post_id: string | null; has_location: boolean;
       availability: string[];
     }[]>`
-      select nickname, display_name, bio, avatar_id, cover_id, accent, city, country_code, languages, gender, goals, pinned_post_id, availability,
+      select nickname, display_name, bio, avatar_id, cover_id, accent, city, city_id, country_code, languages, gender, goals, pinned_post_id, availability,
              geo_lat is not null as has_location
         from public.profiles where user_id = ${user.id}`;
     const interests = await tx<Interest[]>`
@@ -32,6 +33,7 @@ export const GET = handler({ auth: "user" }, async ({ user, db }) => {
         coverUrl: mediaUrl(p.cover_id),
         accent: p.accent,
         city: p.city,
+        cityId: p.city_id,
         countryCode: p.country_code,
         languages: p.languages,
         availability: p.availability,
@@ -48,11 +50,11 @@ export const GET = handler({ auth: "user" }, async ({ user, db }) => {
 export const PATCH = handler({ auth: "member", limit: "settings", body: profileUpdateSchema }, async ({ body, user, db }) => {
   const extras = hasProfileExtras(user.plan);
   if (!extras && (body.coverId || body.accent || body.pinnedPostId)) {
-    throw forbidden("Cover images, accent colours and pinned posts are Plus features.");
+    throw forbidden("Cover images, accent colours and pinned posts are TOGETHER PREMIUM features.");
   }
   if (body.bio !== undefined) {
     checkBio(user.plan, body.bio);
-    await checkText(body.bio, { context: "bio", isMinor: user.isMinor, accountCreatedAt: user.createdAt, field: "bio" });
+    await checkText(body.bio, { context: "bio", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id, field: "bio" });
   }
   if (body.nickname) await checkText(body.nickname, { context: "name", field: "nickname" });
   if (body.displayName) await checkText(body.displayName, { context: "name", field: "displayName" });
@@ -72,8 +74,18 @@ export const PATCH = handler({ auth: "member", limit: "settings", body: profileU
     if (body.nickname !== undefined) set.nickname = body.nickname;
     if (body.displayName !== undefined) set.display_name = body.displayName || null;
     if (body.bio !== undefined) set.bio = body.bio;
-    if (body.city !== undefined) set.city = body.city;
     if (body.countryCode !== undefined) set.country_code = body.countryCode;
+    if (body.city === null || body.cityId === null || body.countryCode === null) {
+      set.city = null;
+      set.city_id = null;
+    } else if (body.city !== undefined || body.cityId !== undefined) {
+      // Cities come from the list: an id from the picker, or a name that matches a known city.
+      const [cur] = await tx<{ country_code: string | null }[]>`select country_code from public.profiles where user_id = ${user.id}`;
+      const place = await resolvePlace(tx, { cityId: body.cityId, city: body.city, countryCode: body.countryCode ?? cur?.country_code ?? null });
+      set.city = place.city;
+      set.city_id = place.cityId;
+      set.country_code = place.countryCode;
+    }
     if (body.languages !== undefined) set.languages = body.languages;
     if (body.availability !== undefined) set.availability = body.availability;
     if (body.gender !== undefined) set.gender = body.gender;

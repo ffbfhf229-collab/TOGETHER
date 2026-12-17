@@ -4,7 +4,9 @@
  */
 import { z } from "zod";
 import { COUNTRY_CODE_SET, LANGUAGE_CODE_SET } from "./geo";
-import { REPORT_REASONS, ORGANIZATION_TYPES, AGE_POLICIES, GOALS, GOAL_IDS, SKILL_LEVELS, WEEKDAYS, AVAILABILITY_IDS, MESSAGE_REACTIONS } from "./constants";
+import { COSMETIC_SLOT_KEYS } from "./shop";
+import { FEEDBACK_CATEGORY_KEYS } from "./feedback";
+import { REPORT_REASONS, ORGANIZATION_TYPES, AGE_POLICIES, ACTIVITY_TYPES, VENUE_KINDS, GOALS, GOAL_IDS, SKILL_LEVELS, WEEKDAYS, AVAILABILITY_IDS, MESSAGE_REACTIONS, QUESTION_CATEGORY_KEYS } from "./constants";
 
 const RESERVED_NICKNAMES = new Set([
   "admin", "administrator", "root", "support", "help", "security", "staff", "moderator", "mod", "together",
@@ -99,8 +101,11 @@ const languagesSchema = z.array(z.string().refine((c) => LANGUAGE_CODE_SET.has(c
 const interestIdSchema = z.string().regex(/^[a-z][a-z0-9-]{1,31}$/);
 const uuid = z.uuid("Invalid id");
 
+const cityIdSchema = z.number().int().positive().max(2_000_000_000);
+
 export const onboardingSchema = z.object({
-  city: citySchema,
+  city: citySchema.optional(),
+  cityId: cityIdSchema.optional(),
   countryCode: countrySchema,
   languages: languagesSchema.min(1, "Pick at least one language"),
   gender: z.enum(["male", "female", "diverse", "unspecified"]).default("unspecified"),
@@ -118,6 +123,7 @@ export const profileUpdateSchema = z.object({
   displayName: z.string().trim().max(40).nullable().optional(),
   bio: z.string().trim().max(500).optional(),
   city: citySchema.nullable().optional(),
+  cityId: cityIdSchema.nullable().optional(),
   countryCode: countrySchema.nullable().optional(),
   languages: languagesSchema.optional(),
   gender: z.enum(["male", "female", "diverse", "unspecified"]).optional(),
@@ -157,10 +163,14 @@ const tagSchema = z
 
 export const postSchema = z
   .object({
-    type: z.enum(["text", "photo", "video", "question", "teammates", "football_team", "event_participants", "community_announcement", "club_announcement"]),
+    type: z.enum(["text", "photo", "video", "question", "teammates", "football_team", "event_participants", "community_announcement", "community_post", "club_announcement"]),
     title: z.string().trim().max(120).optional().transform((v) => v || undefined),
     body: z.string().trim().max(3000).default(""),
+    /** Team posts: only verified participants may apply (needs a verification provider). */
+    requiresVerification: z.boolean().default(false),
     categoryId: interestIdSchema.nullable().optional(),
+    /** Questions: what the question is about. Missing means "other". */
+    questionCategory: z.enum(QUESTION_CATEGORY_KEYS).optional(),
     tags: z.array(tagSchema).max(10).default([]),
     city: z.string().trim().max(80).optional().transform((v) => v || undefined),
     countryCode: countrySchema.optional(),
@@ -184,7 +194,8 @@ export const postSchema = z
     if (v.type === "question" && (!v.title || v.title.length < 5)) ctx.addIssue({ code: "custom", path: ["title"], message: "Write your question (5+ characters)" });
     if (v.type === "photo" && v.mediaIds.length === 0) ctx.addIssue({ code: "custom", path: ["mediaIds"], message: "Add at least one photo" });
     if (v.type === "video" && v.mediaIds.length !== 1) ctx.addIssue({ code: "custom", path: ["mediaIds"], message: "Add one video" });
-    if (v.type === "community_announcement" && !v.communityId) ctx.addIssue({ code: "custom", path: ["communityId"], message: "Choose a community" });
+    if (v.type === "community_post" && !v.body && !v.title && !v.mediaIds.length) ctx.addIssue({ code: "custom", path: ["body"], message: "Write something" });
+    if ((v.type === "community_announcement" || v.type === "community_post") && !v.communityId) ctx.addIssue({ code: "custom", path: ["communityId"], message: "Choose a community" });
     if (v.type === "club_announcement" && !v.clubId) ctx.addIssue({ code: "custom", path: ["clubId"], message: "Choose a club" });
     if (v.ageMin && v.ageMax && v.ageMin > v.ageMax) ctx.addIssue({ code: "custom", path: ["ageMax"], message: "Max age must be at least the min age" });
   });
@@ -201,6 +212,32 @@ export const supportSchema = z.object({
   message: z.string().trim().min(10, "Please describe the problem in a few words (10+ characters).").max(2000),
   page: z.string().trim().max(200).default(""),
 });
+
+/** An id from a route. */
+export const idSchema = uuid;
+
+/** Feedback Center: the title is optional, the description is what counts. */
+export const feedbackSchema = z.object({
+  category: z.enum(FEEDBACK_CATEGORY_KEYS, "Choose what your feedback is about."),
+  title: z
+    .string()
+    .trim()
+    .max(120, "Keep the title under 120 characters.")
+    .refine((v) => v === "" || v.length >= 3, "The title needs at least 3 characters, or leave it empty.")
+    .default(""),
+  description: z
+    .string("Please describe it in a few words (10+ characters).")
+    .trim()
+    .min(10, "Please describe it in a few words (10+ characters).")
+    .max(4000, "Keep the description under 4000 characters.")
+    .refine((v) => !/(.)\1{24,}/.test(v), "This looks like spam."),
+  page: z.string().trim().max(200).default(""),
+});
+export type FeedbackInput = z.infer<typeof feedbackSchema>;
+
+/** `price` is what the member was shown: if it changed meanwhile, nothing is bought. */
+export const purchaseSchema = z.object({ price: z.number().int().min(0).max(1_000_000) });
+export const customizeSchema = z.object({ slot: z.enum(COSMETIC_SLOT_KEYS), itemId: uuid.nullable() });
 
 export const reportSchema = z.object({
   targetType: z.enum(["user", "post", "comment", "message", "club", "community", "event"]),
@@ -239,7 +276,8 @@ export const clubApplicationSchema = z.object({
   description: z.string().trim().min(30, "Describe the club (30+ characters)").max(3000),
   logoId: uuid.nullable().optional(),
   coverId: uuid.nullable().optional(),
-  city: citySchema,
+  city: citySchema.optional(),
+  cityId: cityIdSchema.optional(),
   countryCode: countrySchema,
   venueName: z.string().trim().min(2).max(100),
   venueAddress: z.string().trim().min(8, "Enter the full address").max(200),
@@ -279,6 +317,14 @@ export const clubJoinSchema = z.object({ message: z.string().trim().max(500).def
 
 export const clubPhotoSchema = z.object({ mediaId: uuid, caption: z.string().trim().max(140).default("") });
 
+export const communitySchedule = z
+  .object({
+    frequency: z.enum(["weekly", "biweekly", "monthly"]),
+    weekday: z.number().int().min(0).max(6),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM"),
+  })
+  .nullable();
+
 export const communitySchema = z.object({
   name: z.string().trim().min(3).max(60),
   description: z.string().trim().max(1000).default(""),
@@ -287,7 +333,30 @@ export const communitySchema = z.object({
   avatarId: uuid.nullable().optional(),
   visibility: z.enum(["public", "private"]).default("public"),
   agePolicy: z.enum(Object.keys(AGE_POLICIES) as [string, ...string[]]).default("all_ages"),
-});
+  ...communityPlaceFields(),
+}).superRefine(refineCommunityPlace);
+
+function communityPlaceFields() {
+  return {
+    activityType: z.enum(Object.keys(ACTIVITY_TYPES) as [string, ...string[]]).default("online"),
+    language: z.string().refine((c) => LANGUAGE_CODE_SET.has(c), "Unknown language").nullable().optional(),
+    countryCode: countrySchema.nullable().optional(),
+    cityId: z.number().int().positive().max(2_000_000_000).nullable().optional(),
+    schedule: communitySchedule.optional(),
+    postPolicy: z.enum(["members", "moderators"]).default("members"),
+  };
+}
+
+function refineCommunityPlace(v: { activityType?: string; cityId?: number | null; countryCode?: string | null; agePolicy?: string }, ctx: z.RefinementCtx) {
+  if (v.activityType === "online" && v.cityId) ctx.addIssue({ code: "custom", path: ["cityId"], message: "Online communities don't have a city" });
+  if (v.activityType && v.activityType !== "online") {
+    if (!v.countryCode) ctx.addIssue({ code: "custom", path: ["countryCode"], message: "Choose a country" });
+    if (!v.cityId) ctx.addIssue({ code: "custom", path: ["cityId"], message: "Choose the city from the list" });
+  }
+  if (v.activityType === "offline" && v.agePolicy === "all_ages") {
+    ctx.addIssue({ code: "custom", path: ["agePolicy"], message: "Offline communities are either 18+ or for teens: minors and adults don't meet in person together" });
+  }
+}
 
 export const channelSchema = z.object({
   name: z
@@ -332,11 +401,21 @@ export const eventSchema = z
     rules: z.string().trim().max(2000).default(""),
     agePolicy: z.enum(Object.keys(AGE_POLICIES) as [string, ...string[]]).default("all_ages"),
     online: z.boolean().default(false),
+    /** In person and online at the same time (needs both a venue and a link). */
+    hybrid: z.boolean().default(false),
     onlineUrl: meetingUrlSchema.optional(),
+    /** Only verified participants may register (needs a verification provider). */
+    requiresVerification: z.boolean().default(false),
+    venueKind: z.enum(Object.keys(VENUE_KINDS) as [string, ...string[]]).optional(),
+    cityId: z.number().int().positive().max(2_000_000_000).optional(),
+    countryCode: countrySchema.optional(),
+    /** For offline teen events: the verified adult who supervises. */
+    supervisorId: uuid.optional(),
   })
   .superRefine((v, ctx) => {
     if (!v.clubId && !v.communityId) ctx.addIssue({ code: "custom", path: ["clubId"], message: "Choose a club or community" });
-    if (v.online && !v.onlineUrl) ctx.addIssue({ code: "custom", path: ["onlineUrl"], message: "Add the link people use to join" });
+    if (v.online && v.hybrid) ctx.addIssue({ code: "custom", path: ["hybrid"], message: "Choose online or hybrid" });
+    if ((v.online || v.hybrid) && !v.onlineUrl) ctx.addIssue({ code: "custom", path: ["onlineUrl"], message: "Add the link people use to join" });
     if (new Date(v.startsAt).getTime() < Date.now() - 60_000) ctx.addIssue({ code: "custom", path: ["startsAt"], message: "The start must be in the future" });
     if (v.endsAt && new Date(v.endsAt) <= new Date(v.startsAt)) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "The end must be after the start" });
   });
@@ -359,7 +438,7 @@ export const groupChatSchema = z.object({
 });
 
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema });
-export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), password: passwordSchema });
+export const resetPasswordSchema = z.object({ token: z.string().min(20, "This link is incomplete. Open it again from the e-mail or ask for a new one.").max(200), password: passwordSchema });
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(128), confirm: z.literal("DELETE") });
 
 export type SignupInput = z.infer<typeof signupSchema>;

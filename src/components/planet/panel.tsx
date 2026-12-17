@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, Check, Clock, Flag, Globe2, Languages, MessageCircle, MessageSquareQuote, MoreHorizontal, PartyPopper, Search, Send, ShieldCheck, SlidersHorizontal, Sparkles, Square, Target, Users, X } from "lucide-react";
+import { Ban, Check, Clock, Flag, Languages, MessageCircle, MessageSquareQuote, MoreHorizontal, PartyPopper, Search, Send, ShieldCheck, SlidersHorizontal, Sparkles, Square, Target, Users, X } from "lucide-react";
 import { Avatar, Button, ButtonLink, InterestPill, Select, Spinner } from "../ui/core";
 import { Confirm, Menu, Modal } from "../ui/overlay";
 import { CountrySelect, InterestPicker, LanguagePicker } from "../pickers";
@@ -17,6 +17,7 @@ import { getCountry, languageName } from "@/lib/geo";
 import type { MatchReason, PlanetFilters, PlanetMatch, PlanetState } from "@/lib/types";
 import { AVAILABILITY, AVAILABILITY_IDS, GOALS, GOAL_LABEL } from "@/lib/constants";
 import { conversationStarters } from "./starters";
+import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/cn";
 import { Globe } from "./globe";
 import { setPlanetActive } from "./pill";
@@ -80,6 +81,7 @@ export function PlanetPanel() {
         ...(f.countryCode ? { countryCode: f.countryCode } : {}),
       };
       const s = await api<PlanetState>("/api/planet", { body });
+      playSound(s.status === "matched" ? "match" : "discovery");
       await mutate(s, { revalidate: false });
     } catch (e) {
       toast.error(e);
@@ -99,8 +101,8 @@ export function PlanetPanel() {
   };
 
   return (
-    <section className="dark relative overflow-hidden rounded-[28px] border border-white/10 bg-[#03050c] text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_0%,color-mix(in_srgb,var(--accent)_22%,transparent),transparent_70%)]" />
+    <section className="dark relative overflow-hidden rounded-[30px] border border-white/10 bg-[#05060c] text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.08),var(--shadow-float)]">
+      <div aria-hidden className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_50%_at_25%_45%,color-mix(in_srgb,var(--accent-fill)_26%,transparent),transparent_70%)]" />
       {isLoading ? (
         <div className="relative flex h-[520px] items-center justify-center"><Spinner className="size-7 text-white/60" /></div>
       ) : error && !data ? (
@@ -128,8 +130,7 @@ export function PlanetPanel() {
                     </>
                   ) : (
                     <>
-                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-micro font-semibold tracking-wide text-white/80 uppercase"><Globe2 className="size-3.5" /> Planet</p>
-                      <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Find a friend, live.</h2>
+                      <h2 className="font-display text-4xl font-bold tracking-tight text-balance text-gradient pb-1 sm:text-5xl">Find a friend, live.</h2>
                       <p className="mt-3 text-body leading-relaxed text-fg-2">
                         We connect you with a real person who is looking right now and fits your filters. Chat first, then decide together.
                       </p>
@@ -137,7 +138,7 @@ export function PlanetPanel() {
                   )}
                   <FilterSummary filters={filters} onEdit={() => setEditing(true)} />
                   <div className="mt-6 flex flex-wrap items-center gap-3">
-                    <Button size="lg" loading={busy} onClick={() => start()} className="min-w-[200px]">
+                    <Button size="lg" variant="accent" loading={busy} onClick={() => start()} className="min-w-[200px]">
                       <Search className="size-5" /> {status === "expired" ? "Try again" : "Find a Friend"}
                     </Button>
                     <Button size="lg" variant="ghost" onClick={() => setEditing(true)}><SlidersHorizontal className="size-4" /> {status === "expired" ? "Change filters" : "Filters"}</Button>
@@ -172,7 +173,7 @@ export function PlanetPanel() {
 
 function SafetyNote({ minor }: { minor: boolean }) {
   return (
-    <p className="mt-5 flex gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-[12.5px] leading-relaxed text-fg-3">
+    <p className="mt-5 flex gap-2 text-caption leading-relaxed text-fg-3">
       <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
       <span>
         {minor ? "You'll only meet other members under 18." : "You'll only meet other adults."} Nobody sees where you are. Never share your address, school or passwords, and report anything that feels wrong.
@@ -195,7 +196,7 @@ function FilterSummary({ filters, onEdit }: { filters: PlanetFilters; onEdit: ()
   return (
     <button type="button" onClick={onEdit} className="mt-5 flex flex-wrap gap-1.5 text-left" aria-label="Edit filters">
       {chips.map((c) => (
-        <span key={c} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-caption font-semibold text-white/80 transition hover:bg-white/10">{c}</span>
+        <span key={c} className="rounded-full bg-white/8 px-3 py-1 text-caption font-semibold text-white/80 transition hover:bg-white/10">{c}</span>
       ))}
     </button>
   );
@@ -215,7 +216,7 @@ function Searching({ state, filters, busy, onStop }: { state: PlanetState; filte
   const tip = tips[Math.floor(now / 4000) % tips.length];
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} aria-live="polite">
-      <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-3 py-1 text-micro font-semibold tracking-wide text-white uppercase">
+      <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-accent/25 px-3 py-1 text-caption font-semibold text-white">
         <span className="size-1.5 animate-pulse rounded-full bg-white" /> Searching
       </p>
       <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Scanning the planet…</h2>
@@ -226,7 +227,7 @@ function Searching({ state, filters, busy, onStop }: { state: PlanetState; filte
           <span className="tabular-nums">{mmss(left)} left</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-accent-gradient transition-[width] duration-1000 ease-linear" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-linear" style={{ width: `${pct}%` }} />
         </div>
       </div>
       <Button size="lg" variant="secondary" className="mt-6" loading={busy} onClick={onStop}><Square className="size-4" /> Stop searching</Button>
@@ -274,7 +275,7 @@ function FilterForm({ value, bounds, onApply }: { value: PlanetFilters; bounds: 
           {AVAILABILITY_IDS.map((a) => {
             const on = (f.availability ?? []).includes(a);
             return (
-              <button key={a} type="button" aria-pressed={on} onClick={() => set("availability", on ? f.availability.filter((x) => x !== a) : [...(f.availability ?? []), a])} className={cn("h-10 rounded-full border px-4 text-callout font-medium transition", on ? "border-accent bg-accent-soft text-accent" : "border-line hover:bg-surface-2")}>
+              <button key={a} type="button" aria-pressed={on} onClick={() => set("availability", on ? f.availability.filter((x) => x !== a) : [...(f.availability ?? []), a])} className={cn("h-10 rounded-full px-4 text-callout font-medium transition-colors", on ? "bg-accent text-on-accent" : "bg-surface-2 hover:bg-surface-3")}>
                 {AVAILABILITY[a]}
               </button>
             );
@@ -288,7 +289,7 @@ function FilterForm({ value, bounds, onApply }: { value: PlanetFilters; bounds: 
           {GOALS.map((g) => {
             const on = f.goals.includes(g.id);
             return (
-              <button key={g.id} type="button" aria-pressed={on} onClick={() => set("goals", on ? f.goals.filter((x) => x !== g.id) : [...f.goals, g.id])} className={cn("h-10 rounded-full border px-4 text-callout font-medium transition", on ? "border-accent bg-accent-soft text-accent" : "border-line hover:bg-surface-2")}>
+              <button key={g.id} type="button" aria-pressed={on} onClick={() => set("goals", on ? f.goals.filter((x) => x !== g.id) : [...f.goals, g.id])} className={cn("h-10 rounded-full px-4 text-callout font-medium transition-colors", on ? "bg-accent text-on-accent" : "bg-surface-2 hover:bg-surface-3")}>
                 {g.label}
               </button>
             );
@@ -323,7 +324,7 @@ function Starters({ match, conversationId }: { match: PlanetMatch; conversationI
   };
   return (
     <div className="mt-5">
-      <p className="mb-2 flex items-center gap-1.5 text-micro font-semibold tracking-wide text-fg-3 uppercase"><MessageSquareQuote className="size-3.5" /> Break the ice</p>
+      <p className="mb-2 flex items-center gap-1.5 text-micro font-semibold text-fg-3"><MessageSquareQuote className="size-3.5" /> Break the ice</p>
       <ul className="space-y-1.5">
         {ideas.map((s) => (
           <li key={s}>
@@ -331,7 +332,7 @@ function Starters({ match, conversationId }: { match: PlanetMatch; conversationI
               type="button"
               disabled={!!busy}
               onClick={() => send(s)}
-              className="group flex w-full items-start gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5 text-left text-[13.5px] leading-snug text-fg-2 transition hover:border-white/20 hover:bg-white/10 hover:text-white disabled:opacity-60"
+              className="group flex w-full items-start gap-2 rounded-2xl bg-white/6 px-3 py-2.5 text-left text-callout leading-snug text-fg-2 transition hover:bg-white/12 hover:text-white disabled:opacity-60"
             >
               <span className="flex-1">{s}</span>
               {busy === s ? <Spinner className="size-4" /> : <Send className="mt-0.5 size-4 shrink-0 text-accent opacity-70 transition group-hover:opacity-100" aria-label="Send" />}
@@ -356,13 +357,13 @@ function Compatibility({ value, reasons }: { value: number; reasons: MatchReason
   const list = reasons.map((r) => REASON_TEXT[r]);
   const text = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
   return (
-    <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-3.5">
+    <div className="mt-5 border-t border-white/10 pt-4">
       <div className="flex items-center justify-between text-caption font-semibold">
         <span className="text-fg-2">Compatibility</span>
         <span className="text-white tabular-nums">{value}%</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="meter" aria-label="Compatibility" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
-        <motion.div className="h-full rounded-full bg-accent-gradient" initial={{ width: 0 }} animate={{ width: `${value}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
+        <motion.div className="h-full rounded-full bg-accent" initial={{ width: 0 }} animate={{ width: `${value}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
       </div>
       {text && <p className="mt-2 text-[12.5px] leading-relaxed text-fg-3">Based on {text}.</p>}
     </div>
@@ -415,7 +416,7 @@ function MatchView({ match, onChanged, onSearchAgain }: { match: PlanetMatch; on
       <div className="relative flex min-h-[460px] flex-col items-center justify-center px-6 py-12 text-center">
         <div className="absolute inset-0 opacity-60"><Globe mode="matched" /></div>
         <div className="relative">
-          <span className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-accent-gradient text-white"><PartyPopper className="size-8" /></span>
+          <span className="mx-auto mb-4 flex size-16 items-center justify-center text-accent"><PartyPopper className="size-8" /></span>
           <h2 className="text-3xl font-semibold tracking-tight">You and {name} are friends!</h2>
           <p className="mx-auto mt-2 max-w-md text-body text-fg-2">Your chat stays in Messages. Plan something together.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -440,7 +441,7 @@ function MatchView({ match, onChanged, onSearchAgain }: { match: PlanetMatch; on
   return (
     <div className="relative grid lg:grid-cols-[360px_1fr]">
       <div className="border-b border-white/10 p-5 sm:p-7 lg:border-r lg:border-b-0">
-        <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-accent/25 px-3 py-1 text-micro font-semibold tracking-wide text-white uppercase"><Sparkles className="size-3.5" /> It&apos;s a match</p>
+        <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-accent/25 px-3 py-1 text-caption font-semibold text-white"><Sparkles className="size-3.5" /> It&apos;s a match</p>
         <div className="flex items-center gap-4">
           <Avatar src={o.avatarUrl} name={o.nickname} size={72} />
           <div className="min-w-0">
@@ -463,7 +464,7 @@ function MatchView({ match, onChanged, onSearchAgain }: { match: PlanetMatch; on
         {o.bio && <p className="mt-4 line-clamp-4 text-[14.5px] leading-relaxed text-fg-2">{o.bio}</p>}
         {match.sharedInterests.length > 0 && (
           <div className="mt-5">
-            <p className="mb-2 text-micro font-semibold tracking-wide text-fg-3 uppercase">You both like</p>
+            <p className="mb-2 text-micro font-semibold text-fg-3">You both like</p>
             <div className="flex flex-wrap gap-1.5">{match.sharedInterests.map((i) => <InterestPill key={i.id} interest={i} />)}</div>
           </div>
         )}

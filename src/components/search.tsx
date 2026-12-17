@@ -53,19 +53,20 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Search field look-alike for the desktop sidebar. */
-export function SidebarSearchButton() {
+/** Search in the desktop top bar: a field look-alike, an icon when space is short. */
+export function NavSearchButton() {
   const { open } = useSearch();
   const mac = useSyncExternalStore(noopSubscribe, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
   return (
     <button
       type="button"
+      aria-label="Search"
       onClick={() => open()}
-      className="mb-3 flex h-9 w-full shrink-0 items-center gap-2.5 rounded-[12px] bg-[color-mix(in_srgb,var(--fg)_4%,transparent)] px-3 text-left text-callout text-fg-3 shadow-[inset_0_0_0_1px_var(--line)] transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] hover:text-fg-2"
+      className="flex h-10 shrink-0 items-center gap-2.5 rounded-full text-left text-callout text-fg-3 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)] hover:text-fg-2 max-xl:w-10 max-xl:justify-center xl:w-52 xl:bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] xl:pr-2.5 xl:pl-3.5"
     >
-      <Search className="size-4" />
-      <span className="flex-1">Search</span>
-      <kbd className="rounded-[6px] bg-surface-2 px-1.5 font-sans text-[11px] leading-5 font-medium text-fg-3 shadow-[inset_0_0_0_1px_var(--line)]">{mac ? "⌘K" : "Ctrl K"}</kbd>
+      <Search className="size-[18px] max-xl:size-5" />
+      <span className="flex-1 max-xl:hidden">Search</span>
+      <kbd className="kbd max-xl:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
   );
 }
@@ -295,13 +296,13 @@ function SearchPanel({ initialQuery, onClose }: { initialQuery: string; onClose:
           <button type="button" onClick={onClose} className="h-9 rounded-full px-2 text-body font-semibold text-accent sm:hidden">
             Cancel
           </button>
-          <kbd className="hidden rounded-[6px] bg-surface-2 px-1.5 text-[11px] leading-5 font-medium text-fg-3 shadow-[inset_0_0_0_1px_var(--line)] sm:block">Esc</kbd>
+          <kbd className="hidden rounded-[6px] bg-surface-2 px-1.5 text-[11px] leading-5 font-medium text-fg-3 sm:block">Esc</kbd>
         </div>
 
         {/* Filters */}
         <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-4 py-2.5 scrollbar-none sm:px-5" role="toolbar" aria-label="Search filters">
           {topic && (
-            <Chip selected onClick={() => setTopic(null)} className="shrink-0" color={topic.color}>
+            <Chip selected onClick={() => setTopic(null)} className="shrink-0">
               <InterestIcon name={topic.icon} className="size-3.5" /> {topic.name} <X className="size-3.5" aria-label="Remove topic" />
             </Chip>
           )}
@@ -319,7 +320,7 @@ function SearchPanel({ initialQuery, onClose }: { initialQuery: string; onClose:
             <label className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 text-caption text-fg-3">
               <ArrowDownUp className="size-3.5" aria-hidden />
               <span className="sr-only">Sort</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="h-8 cursor-pointer rounded-full border border-line bg-surface-2/60 pr-2 pl-2.5 text-caption font-semibold text-fg outline-none focus-visible:border-accent">
+              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="h-8 cursor-pointer rounded-full border border-transparent bg-surface-2 pr-2 pl-2.5 text-caption font-semibold text-fg outline-none focus-visible:border-accent">
                 <option value="relevance">Best match</option>
                 <option value="newest">{scope === "events" ? "Recently added" : "Newest"}</option>
                 <option value="popular">{scope === "events" ? "Most people going" : scope === "clubs" || scope === "communities" ? "Most members" : "Most popular"}</option>
@@ -471,9 +472,9 @@ function Section({ title, children, more, action }: { title: string; children: R
   return (
     <section className="pt-1">
       <div className="flex items-center justify-between px-3 pt-2 pb-1">
-        <h3 className="text-micro font-semibold tracking-wider text-fg-3 uppercase">{title}</h3>
+        <h3 className="text-micro font-semibold text-fg-3">{title}</h3>
         {more ? (
-          <button type="button" onClick={more} className="text-caption font-semibold text-accent">See all</button>
+          <button type="button" onClick={more} className="tap text-caption font-semibold text-accent">See all</button>
         ) : action}
       </div>
       {children}
@@ -484,7 +485,7 @@ function Section({ title, children, more, action }: { title: string; children: R
 function Hint({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-[20px] bg-accent-soft text-accent">
+      <div className="mb-4 flex size-14 items-center justify-center text-accent">
         <Search className="size-6" />
       </div>
       <h3 className="text-[17px] font-semibold">{title}</h3>
@@ -590,7 +591,7 @@ function ActivityRow({ p, q, onGo }: { p: Post; q: string; onGo: () => void }) {
     <Link href={`/post/${p.id}`} data-result onClick={onGo} className={rowClass}>
       {at ? (
         <span className="flex size-11 shrink-0 flex-col items-center justify-center rounded-[14px] bg-[color-mix(in_srgb,#22c55e_16%,transparent)] text-[#16a34a] dark:text-[#4ade80]">
-          <span className="text-[10px] leading-none font-semibold uppercase">{at.toLocaleDateString("en-GB", { month: "short" })}</span>
+          <span className="text-[10px] leading-none font-semibold">{at.toLocaleDateString("en-GB", { month: "short" })}</span>
           <span className="text-[17px] leading-tight font-semibold">{at.getDate()}</span>
         </span>
       ) : (
@@ -636,7 +637,7 @@ function EventRow({ e, q, onGo }: { e: EventItem; q: string; onGo: () => void })
   return (
     <Link href={`/events/${e.id}`} data-result onClick={onGo} className={rowClass}>
       <span className="flex size-11 shrink-0 flex-col items-center justify-center rounded-[14px] bg-accent-soft text-accent">
-        <span className="text-[10px] leading-none font-semibold uppercase">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
+        <span className="text-[10px] leading-none font-semibold">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
         <span className="text-[17px] leading-tight font-semibold">{d.getDate()}</span>
       </span>
       <span className="min-w-0 flex-1">

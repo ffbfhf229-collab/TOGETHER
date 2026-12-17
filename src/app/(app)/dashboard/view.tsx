@@ -26,7 +26,7 @@ export function DashboardView() {
   const { data, error, isLoading, mutate } = useSWR<Dashboard>("/api/dashboard");
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Your groups, events and posts" bell />
+      <PageHeader width="lg" title="Dashboard" subtitle="Your groups, events and posts" bell actions={<ButtonLink href="/create" size="sm" variant="secondary"><PenLine /> Create a post</ButtonLink>} />
       <PageBody width="lg">
         {error ? (
           <ErrorState error={error} retry={() => mutate()} />
@@ -59,7 +59,7 @@ function Body({ d }: { d: Dashboard }) {
   const t = d.totals;
   const runsGroups = d.groups.length > 0;
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="dashboard-workspace min-w-0 space-y-6">
       <p className="text-caption text-fg-3">Last 30 days, compared with the 30 days before. Counted from real activity on TOGETHER; your own likes, views and sign-ups aren&apos;t included.</p>
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -71,7 +71,7 @@ function Body({ d }: { d: Dashboard }) {
 
       {t.pending > 0 && (
         <Card className="reveal flex flex-wrap items-center gap-3 border-accent/30 bg-accent-soft p-4">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-white"><Users className="size-5" /></span>
+          <span className="flex size-10 items-center justify-center text-accent"><Users className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{t.pending === 1 ? "1 join request is waiting" : `${t.pending} join requests are waiting`}</p>
             <p className="text-caption text-fg-2">{d.groups.filter((g) => g.pending > 0).map((g) => `${g.name} (${g.pending})`).join(" · ")}</p>
@@ -120,7 +120,7 @@ function Stat({ i, icon, label, value, prev, note }: { i: number; icon: ReactNod
   const diff = value - prev;
   const dir = diff > 0 ? "up" : diff < 0 ? "down" : "flat";
   return (
-    <Card className="reveal p-4" style={{ ["--i" as string]: i }}>
+    <Card className="dashboard-metric reveal" style={{ ["--i" as string]: i }}>
       <p className="flex items-center gap-2 text-caption font-medium text-fg-2 [&_svg]:size-4 [&_svg]:text-fg-3">{icon}{label}</p>
       <p className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.02em]">{compact(value)}</p>
       <p className={cn("mt-2 flex items-start gap-1 text-micro font-medium", dir === "up" ? "text-success" : dir === "down" ? "text-danger" : "text-fg-3")}>
@@ -193,7 +193,7 @@ function ChartCard({ title, caption, points, noun, empty }: { title: string; cap
   const shown = active ?? null;
 
   return (
-    <Card className="reveal min-w-0 p-5">
+    <Card className="reveal min-w-0">
       <h2 className="font-semibold">{title}</h2>
       <p className="mt-0.5 text-caption text-fg-3">{caption}</p>
       <p className="mt-3 text-caption text-fg-2"><strong className="text-body font-semibold text-fg">{total.toLocaleString("en")}</strong> in 12 weeks</p>
@@ -292,7 +292,7 @@ function Groups({ groups }: { groups: DashboardGroup[] }) {
         {groups.length > 0 && <ButtonLink href="/communities/new" size="sm" variant="ghost"><Hash className="size-4" /> New community</ButtonLink>}
       </div>
       {groups.length === 0 ? (
-        <Card className="p-2">
+        <Card>
           <Empty
             icon={<LayoutDashboard />}
             title="You don't run a club or community yet"
@@ -308,8 +308,8 @@ function Groups({ groups }: { groups: DashboardGroup[] }) {
       ) : (
         <Card className="divide-y divide-line overflow-hidden">
           {groups.map((g, i) => (
-            <div key={`${g.kind}:${g.id}`} className="reveal flex flex-wrap items-center gap-x-4 gap-y-2 p-4" style={{ ["--i" as string]: i }}>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">{g.kind === "club" ? <ShieldCheck className="size-5" /> : <Hash className="size-5" />}</span>
+            <div key={`${g.kind}:${g.id}`} className="reveal flex flex-wrap items-center gap-x-4 gap-y-2 py-4" style={{ ["--i" as string]: i }}>
+              <span className="flex size-10 shrink-0 items-center justify-center text-accent">{g.kind === "club" ? <ShieldCheck className="size-5" /> : <Hash className="size-5" />}</span>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2">
                   <Link href={g.kind === "club" ? `/clubs/${g.slug}` : `/communities/${g.slug}`} className="truncate font-semibold hover:underline">{g.name}</Link>
@@ -327,7 +327,7 @@ function Groups({ groups }: { groups: DashboardGroup[] }) {
                 </p>
               </div>
               {g.pending > 0 && (
-                <Link href={g.manageHref} className="press inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-caption font-semibold text-white">
+                <Link href={g.manageHref} className="press inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-caption font-semibold text-on-accent">
                   {g.pending} {g.pending === 1 ? "request" : "requests"}
                 </Link>
               )}
@@ -349,7 +349,7 @@ function Events({ events, runsGroups }: { events: Dashboard["events"]; runsGroup
         <h2 id="dash-events" className="text-lg font-semibold">Upcoming events</h2>
         {runsGroups && <ButtonLink href="/events/new" size="sm" variant="ghost"><CalendarPlus className="size-4" /> New event</ButtonLink>}
       </div>
-      <Card className="p-2">
+      <Card>
         {events.length === 0 ? (
           <Empty icon={<CalendarDays />} title="No upcoming events" text={runsGroups ? "Plan a meetup for your members: sign-ups show up here." : "Events belong to a club or community you run."} />
         ) : (
@@ -403,7 +403,7 @@ function Activity({ items }: { items: DashboardActivity[] }) {
   return (
     <section aria-labelledby="dash-activity" className="min-w-0">
       <h2 id="dash-activity" className="mb-3 text-lg font-semibold">Recent activity</h2>
-      <Card className="p-2">
+      <Card>
         {items.length === 0 ? (
           <Empty icon={<Sparkles />} title="Nothing new yet" text="New members, join requests, event sign-ups and comments on your posts appear here." />
         ) : (
@@ -411,7 +411,7 @@ function Activity({ items }: { items: DashboardActivity[] }) {
             {items.map((a, i) => (
               <li key={`${a.kind}:${a.at}:${i}`}>
                 <Link href={a.href} className="flex items-start gap-3 rounded-[14px] p-3 transition-colors hover:bg-surface-2">
-                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-fg-2 [&_svg]:size-4">{ACTIVITY[a.kind].icon}</span>
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center text-fg-2 [&_svg]:size-4">{ACTIVITY[a.kind].icon}</span>
                   <span className="min-w-0 flex-1 text-callout">
                     <strong className="font-semibold">@{a.who}</strong> {a.kind === "commented" ? "commented on your post" : ACTIVITY[a.kind].verb}{" "}
                     {a.kind !== "commented" && <strong className="font-semibold">{a.target}</strong>}
@@ -437,7 +437,7 @@ function TopPosts({ posts }: { posts: Dashboard["topPosts"] }) {
         <h2 id="dash-posts" className="text-lg font-semibold">Your top posts</h2>
         <span className="text-caption text-fg-3">Last 90 days</span>
       </div>
-      <Card className="p-2">
+      <Card>
         {posts.length === 0 ? (
           <Empty icon={<PenLine />} title="No posts in the last 90 days" text="Share something: how people respond to it shows up here." action={<ButtonLink href="/create">Create a post</ButtonLink>} />
         ) : (
@@ -500,7 +500,7 @@ function PlanCard({ plan, clubs }: { plan: Dashboard["plan"]; clubs: DashboardGr
   return (
     <section aria-labelledby="dash-plan">
       <h2 id="dash-plan" className="mb-3 text-lg font-semibold">Subscription</h2>
-      <Card className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+      <Card className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <p className="flex items-center gap-2 font-semibold">
             <Sparkles className="size-4 text-accent" /> {plan.name} plan

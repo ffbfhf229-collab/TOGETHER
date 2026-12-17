@@ -1,0 +1,49 @@
+/* Movement and surfaces of purchasable cosmetics (src/components/cosmetics/art.tsx).
+   Only transform and opacity move, and everything rests in a finished picture
+   when motion is reduced. */
+@layer components {
+  .cx-tide { animation: cx-tide 24s linear infinite; }
+  @keyframes cx-tide { to { transform: translateX(-1200px); } }
+
+  .cx-signal { transform-box: fill-box; transform-origin: center; animation: cx-signal 9s linear infinite; }
+  @keyframes cx-signal { from { transform: scale(0.03); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+
+  .cx-blur { filter: blur(22px); }
+  .cx-aurora { animation: cx-aurora 15s ease-in-out infinite alternate; }
+  @keyframes cx-aurora { from { transform: translate(-40px, 14px) skewX(-6deg); opacity: 0.45; } to { transform: translate(50px, -12px) skewX(7deg); opacity: 0.85; } }
+
+  .cx-spin { transform-origin: 80px 80px; animation: cx-spin 20s linear infinite; }
+  @keyframes cx-spin { to { transform: rotate(360deg); } }
+  .cx-twitch { transform-origin: 46px 52px; animation: cx-twitch 5.5s ease-in-out infinite; }
+  @keyframes cx-twitch { 0%, 88%, 94%, 100% { transform: none; } 91%, 97% { transform: rotate(-9deg); } }
+  .cx-sway { transform-origin: 80px 38px; animation: cx-sway 4.5s ease-in-out infinite alternate; }
+  @keyframes cx-sway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+  .cx-twinkle { animation: cx-twinkle 4.5s ease-in-out infinite; }
+  @keyframes cx-twinkle { 50% { opacity: 0.15; } }
+
+  .cx-bit { position: absolute; top: 0; border-radius: 50%; }
+  .cx-snow, .cx-confetti { top: -4%; height: 100%; animation: cx-fall linear infinite; }
+  .cx-confetti { border-radius: 1.5px; animation-name: cx-flutter; }
+  .cx-fireflies { top: var(--rest); box-shadow: 0 0 12px 3px currentColor; animation: cx-wander ease-in-out infinite; }
+  @keyframes cx-fall { from { translate: 0 0; opacity: 0.95; } to { translate: var(--drift) var(--fall, 420px); opacity: 0.35; } }
+  @keyframes cx-flutter { from { translate: 0 0; rotate: 0deg; } to { translate: var(--drift) var(--fall, 420px); rotate: 540deg; } }
+  @keyframes cx-wander { 0%, 100% { translate: 0 0; opacity: 0.1; } 35% { translate: var(--drift) -26px; opacity: 1; } 70% { translate: calc(var(--drift) * -0.4) 18px; opacity: 0.35; } }
+
+  .cx-plate { display: inline-block; max-width: calc(100% + 0.2em); padding: 0.08em 0.5em; white-space: nowrap; margin-inline: -0.1em; border-radius: 0.32em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .cx-plate-image { background-size: cover; background-position: center; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.65); }
+  .cx-plate-marker { color: #15161a; border-radius: 0.9em 0.25em 0.8em 0.3em / 0.35em 0.9em 0.3em 0.8em; background: linear-gradient(176deg, transparent 6%, var(--c0) 10%, var(--c0) 92%, transparent 96%); }
+  .cx-plate-ribbon { color: #fff; padding-inline: 0.75em; border-radius: 0; background: linear-gradient(180deg, var(--c0) 72%, var(--c1) 72%); clip-path: polygon(0 0, 100% 0, calc(100% - 0.42em) 50%, 100% 100%, 0 100%, 0.42em 50%); }
+  .cx-plate-ember { color: #fff; background: linear-gradient(100deg, var(--c1), color-mix(in srgb, var(--c0) 52%, var(--c1)), var(--c1)) 0 0 / 220% 100%; animation: cx-ember 6s ease-in-out infinite alternate; }
+  @keyframes cx-ember { to { background-position: 100% 0; } }
+  .cx-plate-woven { color: #fff; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c1) 34%, transparent) 0 1.5px, transparent 1.5px 4px), repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c1) 24%, transparent) 0 1.5px, transparent 1.5px 4px), var(--c0); }
+}
+
+/* Standing still: particles rest where they would have been seen, rings keep their spacing. */
+@media (prefers-reduced-motion: reduce) {
+  html [class*="cx-"] { animation: none !important; }
+  .cx-signal { transform: scale(var(--rest)); opacity: 0.5; }
+  .cx-bit { top: var(--rest); }
+}
+html[data-motion="reduced"] [class*="cx-"] { animation: none !important; }
+html[data-motion="reduced"] .cx-signal { transform: scale(var(--rest)); opacity: 0.5; }
+html[data-motion="reduced"] .cx-bit { top: var(--rest); }

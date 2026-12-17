@@ -32,7 +32,7 @@ export function PromoteDialog({ open, onClose, ctl }: { open: boolean; onClose: 
             key={d}
             type="button"
             onClick={() => setDays(d)}
-            className={cn("rounded-2xl border p-3 text-center transition", days === d ? "border-accent bg-accent-soft" : "border-line hover:bg-surface-2")}
+            className={cn("rounded-field p-3 text-center transition-[background-color,box-shadow]", days === d ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent)]" : "bg-surface-2 hover:bg-surface-3")}
           >
             <span className="block text-lg font-semibold">{d} {d === 1 ? "day" : "days"}</span>
             <span className="text-caption text-fg-2">{formatEuro(PROMOTION_PRICES[d])}</span>
@@ -40,8 +40,8 @@ export function PromoteDialog({ open, onClose, ctl }: { open: boolean; onClose: 
         ))}
       </div>
       {quote?.freeAvailable && (
-        <div className="mt-4 rounded-2xl border border-line p-3.5">
-          <Switch checked={free} onChange={setFree} label={<span className="flex items-center gap-2"><Gift className="size-4 text-accent" /> Use your free Master promotion</span>} description="One free promotion every month with Master." />
+        <div className="mt-5 border-t border-line pt-4">
+          <Switch checked={free} onChange={setFree} label={<span className="flex items-center gap-2"><Gift className="size-4 text-accent" /> Use your free monthly promotion</span>} description="Included with TOGETHER PREMIUM every month." />
         </div>
       )}
       <div className="mt-4 space-y-1.5 rounded-2xl bg-surface-2/60 p-4 text-callout">
@@ -50,7 +50,7 @@ export function PromoteDialog({ open, onClose, ctl }: { open: boolean; onClose: 
         ) : (
           <>
             <div className="flex justify-between"><span className="text-fg-2">Price</span><span>{formatEuro(quote.base)}</span></div>
-            {quote.discount > 0 && !useFree && <div className="flex justify-between text-success"><span>Master discount ({quote.discount}%)</span><span>−{formatEuro(quote.base - quote.amount)}</span></div>}
+            {quote.discount > 0 && !useFree && <div className="flex justify-between text-success"><span>Premium discount ({quote.discount}%)</span><span>−{formatEuro(quote.base - quote.amount)}</span></div>}
             <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><span>Total</span><span>{useFree ? formatEuro(0) : formatEuro(quote.amount)}</span></div>
           </>
         )}

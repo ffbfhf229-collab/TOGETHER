@@ -29,7 +29,7 @@ export function FeedPreferencesCard() {
   };
 
   return (
-    <Card className="p-5">
+    <Card>
       <SectionTitle><span className="flex items-center gap-2"><Rss className="size-5 text-accent" /> Your feed</span></SectionTitle>
       {!data ? (
         <Skeleton className="h-16" />
@@ -45,7 +45,7 @@ export function FeedPreferencesCard() {
               <ul className="divide-y divide-line">
                 {data.hiddenTopics.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 py-2">
-                    <span className="flex size-9 items-center justify-center rounded-xl bg-surface-2" style={{ color: t.color }}><InterestIcon name={t.icon} /></span>
+                    <span className="flex size-9 items-center justify-center " style={{ color: t.color }}><InterestIcon name={t.icon} /></span>
                     <span className="flex-1 text-body font-medium">{t.name}</span>
                     <Button size="sm" variant="secondary" loading={busy === `t:${t.id}`} onClick={() => undo(`t:${t.id}`, { kind: "hide_category", categoryId: t.id })}>Show again</Button>
                   </li>

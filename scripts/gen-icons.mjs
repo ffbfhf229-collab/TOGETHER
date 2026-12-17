@@ -1,17 +1,8 @@
 #!/usr/bin/env node
-// Renders the app icon variants (public/icons/app-*.svg) to the PNG sizes
-// that browsers need to install TOGETHER as an app. Run after changing an icon:
-//   node scripts/gen-icons.mjs
-import fs from "node:fs";
-import path from "node:path";
-import sharp from "sharp";
-
-const dir = path.join(import.meta.dirname, "..", "public", "icons");
-for (const file of fs.readdirSync(dir).filter((f) => /^app-[a-z]+\.svg$/.test(f))) {
-  const svg = fs.readFileSync(path.join(dir, file));
-  for (const size of [192, 512]) {
-    const out = path.join(dir, file.replace(".svg", `-${size}.png`));
-    await sharp(svg, { density: 300 }).resize(size, size).png({ compressionLevel: 9 }).toFile(out);
-  }
-  console.log("✓", file);
-}
+// Rebuild every distribution asset from one editable vector master.
+import path from 'node:path';
+import { BRAND_NAME } from '../src/lib/brand-mark.mjs';
+import { exportBrand } from './lib/brand-export.mjs';
+const root = path.resolve(import.meta.dirname, '..');
+const assets = await exportBrand(root);
+console.log(`${BRAND_NAME}: ${assets.length} web, PWA, desktop, mobile and brand assets exported.`);

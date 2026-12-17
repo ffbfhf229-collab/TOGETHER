@@ -5,12 +5,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, Bookmark, BookmarkCheck, Building2, CalendarDays, Check, Compass, Hash, HeartHandshake, LocateFixed, MapPin, ShieldCheck, Sparkles, Trophy,
+  ArrowLeft, ArrowRight, BadgeCheck, Bookmark, BookmarkCheck, Building2, CalendarDays, Check, Compass, Hash, LocateFixed, MapPin, ShieldCheck, Sparkles, Trophy,
   UserPlus, UserRoundSearch, Users,
 } from "lucide-react";
 import { Logo } from "@/components/brand";
-import { Avatar, Button, Input, Notice, Select, Skeleton, Switch, Textarea } from "@/components/ui/core";
-import { AvatarUpload, CountrySelect, InterestPicker, LanguagePicker } from "@/components/pickers";
+import { Avatar, Button, Notice, Select, Skeleton, Switch, Textarea } from "@/components/ui/core";
+import { AvatarUpload, CityPicker, CountrySelect, InterestPicker, LanguagePicker } from "@/components/pickers";
 import { useUser } from "@/components/providers";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/client";
@@ -73,7 +73,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
     bio: "",
     gender: "unspecified",
     countryCode: defaults.countryCode,
-    city: "",
+    city: { id: null as number | null, name: "" },
     languages: defaults.languages,
     interests: [] as string[],
     goals: [] as Goal[],
@@ -86,7 +86,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
   const maxBio = bioLimit(me.plan);
   const maxInterests = interestLimit(me.plan);
   const firstStop = f.goals[0] ? FIRST_STOP[f.goals[0]] : null;
-  const core = { countryCode: f.countryCode, city: f.city.trim(), languages: f.languages, interests: f.interests, goals: f.goals };
+  const core = { countryCode: f.countryCode, cityId: f.city.id ?? undefined, languages: f.languages, interests: f.interests, goals: f.goals };
 
   const validate = (s: number): Errors => {
     const e: Errors = {};
@@ -94,8 +94,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
     if (s === S.goals && !f.goals.length) e.goals = "Pick at least one";
     if (s === S.location) {
       if (!f.countryCode) e.countryCode = "Choose your country";
-      if (!f.city.trim()) e.city = "Enter your city";
-      else if (!/^[\p{L}\p{M}\s.'’-]+$/u.test(f.city.trim())) e.city = "Use letters only";
+      if (f.city.id === null) e.city = "Choose your city from the list";
       if (!f.languages.length) e.languages = "Pick at least one language";
     }
     if (s === S.profile && f.bio.length > maxBio) e.bio = `Up to ${maxBio} characters`;
@@ -180,6 +179,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
     { title: "Picked for you", sub: "Matches for your interests and city. Join or save what you like, or skip it all." },
     { title: "Last step: your profile", sub: "A photo and a few words help people recognise you. Both are optional." },
   ];
+  const firstError = Object.values(errors).find(Boolean);
   const hint = [
     "Takes about a minute.",
     f.interests.length >= 3 ? "Good start. You can add more any time." : `${3 - f.interests.length} more to go`,
@@ -191,7 +191,6 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
 
   return (
     <div className="relative min-h-dvh">
-      <div aria-hidden className="ambient" />
       <header className="mx-auto flex max-w-2xl items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5">
         <Logo size="sm" />
         <span className="tabular text-caption font-medium text-fg-3">Step {step + 1} of {steps.length}</span>
@@ -201,10 +200,10 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
           {STEP_LABELS.map((label, i) => (
             <li key={label} aria-current={i === step ? "step" : undefined} className="flex flex-col gap-2">
               <span className="block h-1 overflow-hidden rounded-full bg-surface-3">
-                <motion.span className="block h-full bg-accent" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} />
+                <motion.span className="block h-full w-full origin-left bg-accent" initial={false} animate={{ scaleX: i <= step ? 1 : 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} />
               </span>
               <span className={cn("hidden items-center gap-1 text-micro font-semibold sm:flex", i === step ? "text-fg" : "text-fg-3")}>
-                {i < step && <Check className="size-3 text-accent" strokeWidth={3} />}
+                {i < step && <Check className="size-3 text-accent" />}
                 {label}
               </span>
             </li>
@@ -214,7 +213,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
       <main className="mx-auto max-w-2xl px-5 pt-10 pb-36">
         <AnimatePresence mode="wait">
           <motion.section key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
-            <h1 className="font-display text-title-1 font-semibold text-balance sm:text-[34px] sm:leading-[1.1]">{steps[step].title}</h1>
+            <h1 className="font-display text-title-1 font-extrabold text-balance sm:text-[40px] sm:leading-[1.05] sm:tracking-[-0.035em]">{steps[step].title}</h1>
             <p className="mt-2 text-body text-fg-2">{steps[step].sub}</p>
             <div className="mt-8">
               {step === S.welcome && <Welcome isMinor={me.isMinor} />}
@@ -230,7 +229,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
                     const ids = group.ids.filter((id) => !(me.isMinor && id === "create_club"));
                     return (
                       <div key={group.title} role="group" aria-label={group.title}>
-                        <p className="text-overline-label mb-3">{group.title}</p>
+                        <h2 className="mb-3 text-title-3 font-bold">{group.title}</h2>
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           {ids.map((id) => {
                             const g = GOALS.find((x) => x.id === id)!;
@@ -243,22 +242,22 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
                                 aria-pressed={on}
                                 onClick={() => toggleGoal(id)}
                                 className={cn(
-                                  "press flex items-start gap-3.5 rounded-[18px] border p-4 text-left transition-colors duration-150",
-                                  on ? "border-[color-mix(in_srgb,var(--accent)_55%,transparent)] bg-accent-soft" : "border-line bg-surface/70 hover:border-line-strong hover:bg-surface",
+                                  "press flex items-start gap-3.5 rounded-card p-4 text-left transition-[background-color,box-shadow] duration-150",
+                                  on ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent)]" : "bg-surface hover:bg-surface-2",
                                 )}
                               >
-                                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-[12px] transition-colors duration-150 [&_svg]:size-5", on ? "bg-accent-gradient text-white" : "bg-surface-2 text-fg-2 shadow-[inset_0_0_0_1px_var(--line)]")}>
+                                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-[12px] transition-colors duration-150 [&_svg]:size-5", on ? "bg-accent text-on-accent" : "bg-surface-2 text-fg-2 shadow-[inset_0_0_0_1px_var(--line)]")}>
                                   {GOAL_ICONS[id]}
                                 </span>
                                 <span className="min-w-0 flex-1 pt-0.5">
                                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-title-3 font-semibold">
                                     {g.label}
-                                    {first && f.goals.length > 1 && <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-semibold tracking-wide text-white uppercase">First</span>}
+                                    {first && f.goals.length > 1 && <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-semibold text-on-accent">First</span>}
                                   </span>
                                   <span className="mt-0.5 block text-caption text-fg-2">{g.description}</span>
                                 </span>
-                                <span aria-hidden className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150", on ? "border-transparent bg-accent text-white" : "border-line-strong")}>
-                                  {on && <Check className="size-3" strokeWidth={3} />}
+                                <span aria-hidden className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150", on ? "border-transparent bg-accent text-on-accent" : "border-line-strong")}>
+                                  {on && <Check className="size-3" />}
                                 </span>
                               </button>
                             );
@@ -273,15 +272,15 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
               {step === S.location && (
                 <div className="space-y-5">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <CountrySelect value={f.countryCode} onChange={(v) => set("countryCode", v)} error={errors.countryCode} />
-                    <Input label="City" value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="Berlin" error={errors.city} autoComplete="address-level2" />
+                    <CountrySelect value={f.countryCode} onChange={(v) => setF((x) => ({ ...x, countryCode: v, city: v === x.countryCode ? x.city : { id: null, name: "" } }))} error={errors.countryCode} />
+                    <CityPicker countryCode={f.countryCode} value={f.city} onChange={(v) => set("city", v)} error={errors.city} />
                   </div>
                   <div>
                     <p className="mb-2 text-caption font-semibold text-fg-2">Languages you speak</p>
                     <LanguagePicker value={f.languages} onChange={(v) => set("languages", v)} />
                     {errors.languages && <p className="mt-2 text-caption text-danger">{errors.languages}</p>}
                   </div>
-                  <div className="rounded-[16px] border border-line bg-surface/60 p-4">
+                  <div className="border-t border-line pt-5">
                     <Switch
                       checked={f.shareLocation}
                       onChange={(v) => set("shareLocation", v)}
@@ -297,7 +296,7 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
               {step === S.picks && <Picks needsGuardian={me.needsGuardian} />}
               {step === S.profile && (
                 <div className="space-y-6">
-                  <div className="flex items-center gap-5 rounded-[18px] border border-line bg-surface/60 p-4">
+                  <div className="flex items-center gap-5">
                     <AvatarUpload name={me.nickname} url={avatar?.url ?? me.avatarUrl} onUploaded={(m) => setAvatar({ id: m.id, url: m.url })} size={88} />
                     <div className="text-callout text-fg-2">
                       <p className="font-semibold text-fg">Profile photo</p>
@@ -318,13 +317,14 @@ export function OnboardingFlow({ defaults }: { defaults: { countryCode: string; 
         </AnimatePresence>
       </main>
       <footer className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="glass-panel mx-auto flex max-w-2xl items-center gap-2 rounded-[18px] p-2">
+        <div className="glass-panel mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-[18px] p-2">
+          {firstError && <p role="alert" className="w-full px-2 pt-1 text-caption font-medium text-danger sm:hidden">{firstError}</p>}
           {step > 0 && (
             <Button variant="ghost" size="lg" onClick={() => setStep((s) => s - 1)} aria-label="Back" className="px-3.5" disabled={busy}>
               <ArrowLeft className="size-4" />
             </Button>
           )}
-          <p aria-live="polite" className="hidden min-w-0 flex-1 truncate px-2 text-caption text-fg-3 sm:block">{hint}</p>
+          <p aria-live="polite" className={cn("hidden min-w-0 flex-1 truncate px-2 text-caption sm:block", firstError ? "font-medium text-danger" : "text-fg-3")}>{firstError ?? hint}</p>
           {step < S.profile ? (
             <Button size="lg" className="flex-1 sm:min-w-40 sm:flex-none" onClick={() => void next()} loading={busy}>
               {step === S.welcome ? "Let's start" : "Continue"} <ArrowRight className="size-4" />
@@ -348,16 +348,16 @@ function Welcome({ isMinor }: { isMinor: boolean }) {
     { icon: <ShieldCheck />, title: "Safe by design", text: isMinor ? "Your age group only, your city and age hidden, and reports reviewed by people." : "Age groups kept apart, privacy controls everywhere, and reports reviewed by people." },
   ];
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="divide-y divide-line border-y border-line">
       {points.map((p, i) => (
         <motion.li
           key={p.title}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.08 * i, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="flex items-start gap-3.5 rounded-[18px] border border-line bg-surface/70 p-4"
+          className="flex items-start gap-4 py-4"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-accent-soft text-accent [&_svg]:size-5">{p.icon}</span>
+          <span className="flex shrink-0 pt-0.5 text-accent [&_svg]:size-5">{p.icon}</span>
           <span className="min-w-0">
             <span className="block font-semibold">{p.title}</span>
             <span className="mt-0.5 block text-caption text-fg-2">{p.text}</span>
@@ -401,10 +401,9 @@ function Picks({ needsGuardian }: { needsGuardian: boolean }) {
   const total = data.people.length + data.communities.length + data.clubs.length + data.events.length;
   if (total === 0) {
     return (
-      <div className="rounded-[18px] border border-dashed border-line-strong p-6 text-center">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent"><HeartHandshake className="size-6" /></span>
-        <p className="mt-3 font-semibold">No matches yet{data.city ? ` in ${data.city}` : ""}</p>
-        <p className="mx-auto mt-1 max-w-sm text-callout text-fg-2">TOGETHER is growing: as people with your interests join, they&apos;ll show up in Discover. You could also be the first to start a community.</p>
+      <div className="border-y border-line py-6">
+        <p className="text-title-3 font-bold">No matches yet{data.city ? ` in ${data.city}` : ""}</p>
+        <p className="mt-1 max-w-md text-callout text-fg-2">TOGETHER is growing: as people with your interests join, they&apos;ll show up in Discover. You could also be the first to start a community.</p>
       </div>
     );
   }
@@ -474,7 +473,7 @@ function Picks({ needsGuardian }: { needsGuardian: boolean }) {
           {data.events.map((e) => (
             <PickRow
               key={e.id}
-              media={<span className="flex size-11 items-center justify-center rounded-[13px] bg-accent-soft text-accent"><CalendarDays className="size-5" /></span>}
+              media={<span className="flex size-11 items-center justify-center text-accent"><CalendarDays className="size-5" /></span>}
               title={e.title}
               sub={<><MapPin className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />{dateTime(e.startsAt)} · {e.venueName}</>}
               action={
@@ -498,15 +497,15 @@ function Picks({ needsGuardian }: { needsGuardian: boolean }) {
 function PickGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={title}>
-      <p className="text-overline-label mb-3">{title}</p>
-      <ul className="space-y-2">{children}</ul>
+      <h2 className="mb-3 text-title-3 font-bold">{title}</h2>
+      <ul className="divide-y divide-line border-y border-line">{children}</ul>
     </div>
   );
 }
 
 function PickRow({ media, title, sub, action }: { media: ReactNode; title: string; sub: ReactNode; action: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 rounded-[18px] border border-line bg-surface/70 p-3">
+    <li className="flex items-center gap-3 py-3">
       <span className="shrink-0">{media}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{title}</span>

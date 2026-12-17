@@ -83,7 +83,7 @@ export function EventCalendar({ filters }: { filters: URLSearchParams }) {
 
   return (
     <div className="space-y-5">
-      <div className="surface rounded-[var(--radius-card)] p-3 sm:p-4">
+      <div className="frame p-3 sm:p-4">
         <div className="mb-3 flex items-center gap-2">
           <h2 className="min-w-0 flex-1 truncate pl-1 text-title-3 font-semibold" aria-live="polite">
             {title}
@@ -120,7 +120,7 @@ export function EventCalendar({ filters }: { filters: URLSearchParams }) {
                   !inMonth && "opacity-45",
                 )}
               >
-                <span className={cn("tabular mx-auto flex size-7 items-center justify-center rounded-full text-caption font-semibold sm:mx-0", isToday && "bg-accent text-white")}>{d.getDate()}</span>
+                <span className={cn("tabular mx-auto flex size-7 items-center justify-center rounded-full text-caption font-semibold sm:mx-0", isToday && "bg-accent text-on-accent")}>{d.getDate()}</span>
                 {/* Phones: one dot per event (up to 3). Larger screens: the first titles. */}
                 {list.length > 0 && (
                   <span className="mt-auto flex justify-center gap-0.5 pb-0.5 sm:hidden" aria-hidden>

@@ -8,7 +8,7 @@
 // Creates throw-away members (…@e2e.together.test) and deletes them again.
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3198;
+const PORT = Number(process.env.UI_PORT ?? 3198);
 const external = process.env.UI_BASE_URL?.replace(/\/$/, "");
 const baseURL = external ?? `http://127.0.0.1:${PORT}`;
 const channel = process.env.PW_CHANNEL ?? "msedge";
@@ -34,8 +34,8 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Edge"], channel, viewport: { width: 1360, height: 900 } } },
-    { name: "mobile", use: { channel, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: devices["Pixel 7"].userAgent }, testMatch: /pages\.spec\.mjs$/ },
-    { name: "ios-webkit", use: { browserName: "webkit", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: devices["iPhone 13"].userAgent }, testMatch: /pages\.spec\.mjs$/ },
+    { name: "mobile", use: { channel, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: devices["Pixel 7"].userAgent }, testMatch: /(pages|v4)\.spec\.mjs$/ },
+    { name: "ios-webkit", use: { browserName: "webkit", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: devices["iPhone 13"].userAgent }, testMatch: /(pages|v4)\.spec\.mjs$/ },
     // The desktop app (desktop/), driven through Electron; see tests/desktop/desktop.spec.mjs.
     { name: "app", testDir: "tests/desktop", testMatch: /desktop\.spec\.mjs$/ },
   ],

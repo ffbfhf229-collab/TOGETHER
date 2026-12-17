@@ -43,7 +43,7 @@ export function VerificationTimeline({ items, className }: { items: Verification
             <div className="min-w-0 flex-1 pt-0.5">
               <p className="flex flex-wrap items-center gap-x-2 text-callout font-semibold">
                 {meta.label}
-                {e.internal && <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-fg-3 uppercase"><Lock className="size-3" />Internal</span>}
+                {e.internal && <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-fg-3"><Lock className="size-3" />Internal</span>}
               </p>
               <p className="text-micro text-fg-3">{new Date(e.createdAt).toLocaleString()}{e.actor ? ` · ${e.actor}` : ""}</p>
               {e.note && <p className="mt-1 text-callout break-words whitespace-pre-wrap text-fg-2"><NoteText text={e.note} /></p>}

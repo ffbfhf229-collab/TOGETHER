@@ -6,33 +6,27 @@
 <title>TOGETHER</title>
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
-  .card {
-    position: absolute; inset: 10px; border-radius: 26px;
-    background:
-      radial-gradient(120% 90% at 0% 100%, rgba(124, 92, 255, 0.35), transparent 60%),
-      radial-gradient(90% 80% at 100% 0%, rgba(76, 125, 255, 0.28), transparent 60%),
-      #07080d;
-    box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset, 0 24px 60px -20px rgba(0,0,0,0.7);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #f4f5f8;
+  .tile {
+    position: absolute; inset: 10px; border-radius: 22px; background: #5a14fb; color: #ffffff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   }
-  img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 16px 40px -14px rgba(0,0,0,0.8); animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: 0.02em; animation: fade 0.9s 0.15s both; }
-  p { margin: 0; font-size: 13px; color: rgba(244,245,248,0.55); animation: fade 0.9s 0.3s both; }
-  .bar { width: 120px; height: 3px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; animation: fade 0.9s 0.3s both; }
-  .bar span { display: block; width: 40%; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4c7dff, #8b6cff); animation: slide 1.2s ease-in-out infinite; }
-  @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
-  @keyframes fade { from { opacity: 0; } }
-  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .bar span { width: 100%; opacity: 0.5; } }
+  img { width: 148px; height: 148px; animation: turn 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+  h1 { margin: 2px 0 0; font-size: 22px; font-weight: 750; letter-spacing: -0.02em; }
+  p { margin: 6px 0 0; font-size: 13px; }
+  .bar { position: absolute; inset: auto 0 0; height: 4px; overflow: hidden; border-radius: 0 0 22px 22px; }
+  .bar span { display: block; width: 35%; height: 100%; background: #dac1fc; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes turn { from { opacity: 0; transform: rotate(-90deg) scale(0.9); } }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .bar span { width: 100%; } }
 </style>
 </head>
 <body>
-  <div class="card" role="status" aria-label="Starting TOGETHER">
+  <div class="tile" role="status" aria-label="Starting TOGETHER">
     <img src="build/icon.png" alt="" />
     <h1>TOGETHER</h1>
-    <div class="bar"><span></span></div>
     <p>Connecting…</p>
+    <div class="bar"><span></span></div>
   </div>
 </body>
 </html>

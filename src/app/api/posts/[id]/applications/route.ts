@@ -1,4 +1,5 @@
 import { handler, requireGuardianConsent } from "@/server/api";
+import { assertVerifiedParticipant } from "@/server/verification";
 import { applicationSchema } from "@/lib/validation";
 import { getPost, viewerOf } from "@/server/posts";
 import { checkText } from "@/server/moderation";
@@ -36,10 +37,12 @@ export const GET = handler({ auth: "member" }, async ({ params, user, db }) => {
 
 export const POST = handler({ auth: "member", body: applicationSchema, limit: "apply" }, async ({ params, user, db, body }) => {
   requireGuardianConsent(user);
-  await checkText(body.message, { context: "application", isMinor: user.isMinor, accountCreatedAt: user.createdAt, field: "message" });
+  await checkText(body.message, { context: "application", isMinor: user.isMinor, accountCreatedAt: user.createdAt, userId: user.id, field: "message" });
   return db(async (tx) => {
     const post = await getPost(tx, viewerOf(user), params.id);
     if (!post || !post.team) throw notFound("This team post doesn't exist.");
+    const [gate] = await tx<{ requires_verification: boolean; age_min: number | null }[]>`select requires_verification, age_min from public.posts where id = ${params.id}`;
+    if (gate?.requires_verification) await assertVerifiedParticipant(tx, user, { adultsOnly: (gate.age_min ?? 0) >= 18 });
     const [existing] = await tx`select status from public.post_applications where post_id = ${params.id} and applicant_id = ${user.id}`;
     if (existing && existing.status !== "withdrawn") throw conflict("You already applied.");
     // canApply covers withdrawn applications too, so re-applying is checked like a first application.

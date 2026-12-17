@@ -173,7 +173,7 @@ test("shows a retry page when the server can't be reached, and recovers", async 
   let server = null;
   try {
     const win = await windowAt(app, (u) => u.startsWith("file://") && u.includes("offline.html"));
-    await expect(win.getByRole("heading", { name: "Can't reach TOGETHER" })).toBeVisible();
+    await expect(win.getByRole("heading", { name: /Can['’]t reach TOGETHER/ })).toBeVisible();
     await expect(win.locator("#where")).toHaveText(`127.0.0.1:${port}`);
     expect((await openWindows(app)).filter((w) => w.visible).length).toBe(1); // the splash is gone
 
@@ -211,7 +211,10 @@ test("installed build: hardened, and opens the configured server", async () => {
   const asar = createRequire(path.join(DESKTOP, "package.json"))("@electron/asar");
   const baked = JSON.parse(asar.extractFile(path.join(RESOURCES, "app.asar"), "app-config.json").toString("utf8"));
   expect(baked.updateUrl === null || /^https:\/\//.test(baked.updateUrl)).toBe(true);
-  expect(typeof baked.appUrl).toBe("string");
+  // Either the https server it was built for, or none plus the first-start connection screen
+  // (`--configure`, used while no production address exists). Never a half-set value.
+  if (baked.configure === true) expect(baked.appUrl).toBeNull();
+  else expect(typeof baked.appUrl).toBe("string");
 
   // Start it like the Start-menu shortcut would, pointed at a local test server, and watch what it asks for.
   const seen = [];

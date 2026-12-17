@@ -25,6 +25,14 @@ function normalizeDatabaseUrl(raw: string): string {
   return u.toString();
 }
 
+const v = (name: string) => (process.env[name] || "").trim();
+
+/** A whole, positive number of cents from an env var; null when unset or invalid. */
+function cents(raw: string | undefined): number | null {
+  const n = Number((raw ?? "").trim());
+  return raw && Number.isInteger(n) && n > 0 ? n : null;
+}
+
 export const env = {
   get appUrl() {
     // On Render, RENDER_EXTERNAL_URL is the service's https://….onrender.com address.
@@ -106,14 +114,56 @@ export const env = {
   stripe: {
     get secretKey() { return process.env.STRIPE_SECRET_KEY || ""; },
     get webhookSecret() { return process.env.STRIPE_WEBHOOK_SECRET || ""; },
-    get pricePlus() { return process.env.STRIPE_PRICE_PLUS || ""; },
-    get priceMaster() { return process.env.STRIPE_PRICE_MASTER || ""; },
-    get priceClub() { return process.env.STRIPE_PRICE_CLUB || ""; },
-    get pricePlusAnnual() { return process.env.STRIPE_PRICE_PLUS_ANNUAL || ""; },
-    get priceMasterAnnual() { return process.env.STRIPE_PRICE_MASTER_ANNUAL || ""; },
-    get priceClubAnnual() { return process.env.STRIPE_PRICE_CLUB_ANNUAL || ""; },
+    // ── Paid plans (src/lib/plans.ts). Checkout for a plan needs its Product and a Price. ──
+    get productPremium() { return v("STRIPE_PRODUCT_PREMIUM"); },
+    get pricePremiumMonthly() { return v("STRIPE_PRICE_PREMIUM_MONTHLY"); },
+    get pricePremiumYearly() { return v("STRIPE_PRICE_PREMIUM_YEARLY"); },
+    get productClub() { return v("STRIPE_PRODUCT_CLUB"); },
+    // STRIPE_PRICE_CLUB / _ANNUAL are the names used before Dec 2026; still accepted.
+    get priceClubMonthly() { return v("STRIPE_PRICE_CLUB_MONTHLY") || v("STRIPE_PRICE_CLUB"); },
+    get priceClubYearly() { return v("STRIPE_PRICE_CLUB_YEARLY") || v("STRIPE_PRICE_CLUB_ANNUAL"); },
+    /** Display amounts (cents) that override src/lib/plans.ts while Stripe can't be asked; Stripe's own amount wins. */
+    displayCents(plan: "premium" | "club", interval: "month" | "year") {
+      return cents(process.env[`${plan.toUpperCase()}_PRICE_${interval === "month" ? "MONTHLY" : "YEARLY"}_CENTS`]);
+    },
+    // ── Legacy member tiers: no longer sold. Kept so existing subscriptions still map to their plan. ──
+    get pricePlus() { return v("STRIPE_PRICE_PLUS"); },
+    get priceMaster() { return v("STRIPE_PRICE_MASTER"); },
+    get pricePlusAnnual() { return v("STRIPE_PRICE_PLUS_ANNUAL"); },
+    get priceMasterAnnual() { return v("STRIPE_PRICE_MASTER_ANNUAL"); },
+    /** Club Prices under their pre-Dec-2026 names, so subscriptions on them still map to CLUB. */
+    get legacyClubPrices() { return [v("STRIPE_PRICE_CLUB"), v("STRIPE_PRICE_CLUB_ANNUAL")]; },
+    /** The Stripe API can be called (secret key present). FREE never needs it. */
     get configured() {
-      return Boolean(this.secretKey && this.pricePlus && this.priceMaster && this.priceClub);
+      return Boolean(this.secretKey);
+    },
+    /** Signed webhooks can be accepted. */
+    get webhooksConfigured() {
+      return Boolean(this.secretKey && this.webhookSecret);
+    },
+    /**
+     * Checkout for a plan can start: API key, webhook secret (the payment is
+     * confirmed by Stripe, not by the browser), the plan's Product and at least
+     * one of its Prices. billing.ts additionally checks each Price in Stripe.
+     */
+    planConfigured(plan: "premium" | "club") {
+      const product = plan === "premium" ? this.productPremium : this.productClub;
+      const prices = plan === "premium" ? [this.pricePremiumMonthly, this.pricePremiumYearly] : [this.priceClubMonthly, this.priceClubYearly];
+      return this.webhooksConfigured && Boolean(product) && prices.some(Boolean);
+    },
+    /**
+     * Automated tests only: a stand-in Stripe API on this computer. Ignored in
+     * production builds, for other hosts, and whenever a live key is in use.
+     */
+    get testApi(): URL | null {
+      const raw = process.env.STRIPE_API_BASE;
+      if (!raw || process.env.NODE_ENV === "production" || !this.secretKey.startsWith("sk_test_")) return null;
+      try {
+        const url = new URL(raw);
+        return url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost") ? url : null;
+      } catch {
+        return null;
+      }
     },
   },
   /** WebRTC (calls and voice rooms). TURN credentials are minted per member, never shipped to the browser as-is. */

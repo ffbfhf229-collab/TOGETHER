@@ -10,6 +10,8 @@ import { api } from "@/lib/client";
 import { cn } from "@/lib/cn";
 import { useRealtime } from "@/lib/realtime";
 
+import { playSound } from "@/lib/sound";
+
 type CallKind = "audio" | "video";
 type CallStatus = "ringing" | "active" | "ended" | "declined" | "missed" | "failed";
 type CallInfo = {
@@ -35,43 +37,13 @@ export const useCall = () => useContext(Ctx);
 
 const ENDED: Record<string, string> = { declined: "Call declined", missed: "No answer", ended: "Call ended", failed: "Call couldn't connect" };
 
-/** Simple two-tone ring (incoming) or ringback (outgoing) using Web Audio. */
+/** Licensed ring cues obey the same master, volume and call controls as other sounds. */
 function useTone(kind: "ring" | "ringback" | null) {
   useEffect(() => {
     if (!kind) return;
-    let ctx: AudioContext | null = null;
-    try {
-      ctx = new AudioContext();
-    } catch {
-      return;
-    }
-    const ac = ctx;
-    const beep = () => {
-      if (ac.state === "suspended") void ac.resume().catch(() => {});
-      const g = ac.createGain();
-      g.connect(ac.destination);
-      g.gain.value = 0;
-      const t = ac.currentTime;
-      const freqs = kind === "ring" ? [880, 660] : [440];
-      freqs.forEach((f, i) => {
-        const o = ac.createOscillator();
-        o.type = "sine";
-        o.frequency.value = f;
-        o.connect(g);
-        o.start(t + i * 0.22);
-        o.stop(t + i * 0.22 + 0.2);
-      });
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(kind === "ring" ? 0.12 : 0.06, t + 0.02);
-      g.gain.setValueAtTime(kind === "ring" ? 0.12 : 0.06, t + 0.4);
-      g.gain.linearRampToValueAtTime(0, t + 0.45);
-    };
-    beep();
-    const iv = setInterval(beep, kind === "ring" ? 1600 : 3000);
-    return () => {
-      clearInterval(iv);
-      void ac.close().catch(() => {});
-    };
+    playSound("call");
+    const timer = setInterval(() => playSound("call"), kind === "ring" ? 1800 : 3000);
+    return () => clearInterval(timer);
   }, [kind]);
 }
 
@@ -410,6 +382,8 @@ function CallScreen({
         "border border-white/10 bg-[#05060a]",
       )}
     >
+      {/* Ambient light of the call: the accent glows softly behind the peer. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 [background:radial-gradient(80%_55%_at_50%_30%,color-mix(in_srgb,var(--accent-fill)_38%,transparent),transparent_70%),radial-gradient(60%_40%_at_80%_100%,color-mix(in_srgb,var(--accent-fill)_22%,transparent),transparent_70%)]" />
       {/* Remote video (or the peer's avatar) */}
       {video && remoteHasVideo && !mini ? (
         <MediaView stream={remote} className="absolute inset-0 h-full w-full" />
@@ -417,7 +391,6 @@ function CallScreen({
         <>
           {/* Voice calls play the remote audio through a hidden element. */}
           <MediaView stream={remote} className="hidden" />
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_50%_at_50%_30%,color-mix(in_srgb,var(--accent)_35%,transparent),transparent_70%)]" />
         </>
       )}
       <div className={cn("relative flex h-full flex-col", mini ? "p-4" : "p-6 pt-[max(env(safe-area-inset-top),24px)]")}>
@@ -430,8 +403,14 @@ function CallScreen({
         </div>
         <div className={cn("flex flex-col items-center text-center", mini ? "flex-row gap-3 text-left" : "mt-10 flex-1")}>
           {!(video && remoteHasVideo && !mini) && (
-            <span className={cn("relative", phase === "incoming" || phase === "outgoing" ? "animate-pulse" : "")}>
-              <Avatar src={call.peer.avatarUrl} name={call.peer.nickname} size={mini ? 44 : 112} />
+            <span className="relative">
+              {(phase === "incoming" || phase === "outgoing") && !mini && (
+                <>
+                  <span aria-hidden className="absolute -inset-2 rounded-full border-2 border-white/30 animate-[ping-ring_2s_ease-out_infinite]" />
+                  <span aria-hidden className="absolute -inset-2 rounded-full border-2 border-white/20 animate-[ping-ring_2s_ease-out_1s_infinite]" />
+                </>
+              )}
+              <Avatar src={call.peer.avatarUrl} name={call.peer.nickname} size={mini ? 44 : 112} className={cn("relative", !mini && "ring-4 ring-white/10 shadow-[0_0_60px_-10px_var(--accent-fill)]")} />
             </span>
           )}
           <div className={cn(mini ? "min-w-0" : "mt-5")}>
@@ -443,7 +422,7 @@ function CallScreen({
           <MediaView stream={local} muted mirror className="absolute right-4 bottom-32 h-40 w-28 rounded-2xl border border-white/20 shadow-pop" />
         )}
         {phase !== "ended" && (
-          <div className={cn("flex items-center justify-center gap-4", mini ? "mt-3 gap-2" : "mt-auto pb-[max(env(safe-area-inset-bottom),8px)]")}>
+          <div className={cn("flex items-center justify-center gap-4", mini ? "mt-3 gap-2" : "mx-auto mt-auto mb-[max(env(safe-area-inset-bottom),8px)] rounded-full border border-white/10 bg-white/[0.06] p-2.5 backdrop-blur-xl")}>
             {phase === "incoming" ? (
               <>
                 <RoundButton label="Decline" tone="danger" onClick={onHangUp} big={!mini}><PhoneOff /></RoundButton>
@@ -473,7 +452,7 @@ function RoundButton({ label, onClick, children, tone, active, big }: { label: s
       className={cn(
         "flex items-center justify-center rounded-full text-white transition active:scale-90",
         big ? "size-16 [&_svg]:size-7" : "size-11 [&_svg]:size-5",
-        tone === "danger" ? "bg-danger hover:brightness-110" : tone === "success" ? "bg-success hover:brightness-110" : active ? "bg-white text-black" : "bg-white/15 backdrop-blur hover:bg-white/25",
+        tone === "danger" ? "bg-danger shadow-[0_8px_24px_-8px_var(--danger)] hover:brightness-110" : tone === "success" ? "bg-success shadow-[0_8px_24px_-8px_var(--success)] hover:brightness-110" : active ? "bg-white text-black" : "bg-white/15 backdrop-blur hover:bg-white/25",
       )}
     >
       {children}

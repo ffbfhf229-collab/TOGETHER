@@ -66,8 +66,8 @@ export function FeedItem({ post: initial, index, active, onActive, onGone, muted
   );
 
   return (
-    <section ref={ref} className="snap-item relative flex h-dvh w-full items-center justify-center lg:py-5" aria-label={`Post by ${post.author.nickname}`}>
-      <div className="relative h-full w-full lg:w-[min(480px,calc((100dvh-40px)*0.62))]">
+    <section ref={ref} className="snap-item relative flex h-full w-full items-center justify-center lg:py-5" aria-label={`Post by ${post.author.nickname}`}>
+      <div className="relative h-full w-full lg:w-[min(480px,calc((var(--video)-40px)*0.62))]">
         <div className="relative h-full w-full overflow-hidden bg-neutral-950 text-white lg:rounded-[28px] lg:shadow-pop">
           {/* Stage */}
           {hasMedia ? (
@@ -120,7 +120,7 @@ export function FeedItem({ post: initial, index, active, onActive, onGone, muted
             <div className="flex items-center gap-2.5">
               <Link href={`/u/${post.author.nickname}`} className="shrink-0"><Avatar src={post.author.avatarUrl} name={post.author.nickname} size={38} className="ring-2 ring-white/70" /></Link>
               <div className="min-w-0">
-                <Link href={`/u/${post.author.nickname}`} className="flex items-center gap-1 text-body font-semibold drop-shadow">
+                <Link href={`/u/${post.author.nickname}`} className="tap flex items-center gap-1 text-body font-semibold drop-shadow">
                   <span className="truncate">{post.author.nickname}</span>
                   <PlanBadge plan={post.author.plan} />
                   <StaffBadge role={post.author.role} />

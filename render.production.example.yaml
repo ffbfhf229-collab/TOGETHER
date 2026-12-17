@@ -83,11 +83,21 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      # TOGETHER PREMIUM and TOGETHER CLUB: the owner's Products; npm run stripe:setup prints the Price ids.
+      - key: STRIPE_PRODUCT_PREMIUM
+        value: prod_VpP9YJqJHnrvP9
+      - key: STRIPE_PRICE_PREMIUM_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_PREMIUM_YEARLY
+        sync: false
+      - key: STRIPE_PRODUCT_CLUB
+        value: prod_VpP9IYrhvi4Gli
+      - key: STRIPE_PRICE_CLUB_MONTHLY
+        sync: false
+      # Earlier Plus/Master price ids: only while members still pay for them.
       - key: STRIPE_PRICE_PLUS
         sync: false
       - key: STRIPE_PRICE_MASTER
-        sync: false
-      - key: STRIPE_PRICE_CLUB
         sync: false
 
       # ── Legal notice / privacy policy ──────────────────────────────────────

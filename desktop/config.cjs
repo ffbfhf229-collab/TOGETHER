@@ -42,7 +42,8 @@ function override() {
     return null;
   }
 }
-const appUrl = normalise(override() || build.appUrl || "http://localhost:3000");
+const chosen = override() || build.appUrl;
+const appUrl = chosen ? normalise(chosen) : (build.configure ? null : "http://localhost:3000");
 /** Generic update feed (folder with latest.yml + installers), or null when updates aren't configured. */
 const updateUrl = /^https:\/\//.test(build.updateUrl || "") ? build.updateUrl : null;
 

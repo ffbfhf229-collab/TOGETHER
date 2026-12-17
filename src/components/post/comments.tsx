@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { CornerDownRight, Flag, Send, Trash2, X } from "lucide-react";
+import { CheckCircle2, CornerDownRight, Flag, Heart, Send, Trash2, X } from "lucide-react";
 import { Avatar, IconButton, PlanBadge, Skeleton, Empty } from "../ui/core";
 import { Confirm, Modal } from "../ui/overlay";
 import { useToast } from "../ui/toast";
@@ -27,9 +27,41 @@ export function Comments({ post, onCount, sheet }: { post: Post; onCount?: (delt
   const [del, setDel] = useState<Comment | null>(null);
   const [deleting, setDeleting] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+  // Questions: comments are answers, the asker can accept one, and the best rise to the top.
+  const isQuestion = post.type === "question";
+  const [accepted, setAccepted] = useState<string | null>(post.question?.acceptedCommentId ?? null);
+  const asker = post.author.id === me.id;
 
   const items = useMemo(() => data?.items ?? [], [data]);
-  const top = items.filter((c) => !c.parentId);
+  const top = useMemo(() => {
+    const list = items.filter((c) => !c.parentId);
+    if (!isQuestion) return list;
+    return [...list].sort((a, b) => Number(b.id === accepted) - Number(a.id === accepted) || (b.likes ?? 0) - (a.likes ?? 0) || a.createdAt.localeCompare(b.createdAt));
+  }, [items, isQuestion, accepted]);
+
+  const like = async (c: Comment) => {
+    const on = !c.liked;
+    const patch = (x: Comment): Comment => (x.id === c.id ? { ...x, liked: on, likes: Math.max(0, (x.likes ?? 0) + (on ? 1 : -1)) } : x);
+    await mutate({ items: items.map(patch) }, { revalidate: false });
+    try {
+      await api(`/api/comments/${c.id}/like`, { method: on ? "POST" : "DELETE" });
+    } catch (e) {
+      toast.error(e);
+      await mutate();
+    }
+  };
+  const accept = async (c: Comment) => {
+    const next = accepted === c.id ? null : c.id;
+    const before = accepted;
+    setAccepted(next);
+    try {
+      await api(`/api/posts/${post.id}/accept`, next ? { body: { commentId: c.id } } : { method: "DELETE" });
+      if (next) toast.success("Answer accepted");
+    } catch (e) {
+      setAccepted(before);
+      toast.error(e);
+    }
+  };
   const replies = useMemo(() => {
     const m = new Map<string, Comment[]>();
     for (const c of items) if (c.parentId) m.set(c.parentId, [...(m.get(c.parentId) ?? []), c]);
@@ -54,19 +86,28 @@ export function Comments({ post, onCount, sheet }: { post: Post; onCount?: (delt
   };
 
   const row = (c: Comment, reply = false) => (
-    <div key={c.id} className={cn("flex gap-3", reply && "mt-3")}>
+    <div key={c.id} className={cn("flex gap-3", reply && "mt-3", !reply && c.id === accepted && "-mx-3 rounded-2xl bg-success-soft px-3 py-3")}>
       <Link href={`/u/${c.author.nickname}`} className="shrink-0">
         <Avatar src={c.author.avatarUrl} name={c.author.nickname} size={reply ? 28 : 36} />
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 text-caption">
-          <Link href={`/u/${c.author.nickname}`} className="font-semibold hover:underline">{c.author.nickname}</Link>
+          <Link href={`/u/${c.author.nickname}`} className="tap font-semibold hover:underline">{c.author.nickname}</Link>
           <PlanBadge plan={c.author.plan} />
           {c.author.id === post.author.id && <span className="rounded-md bg-accent-soft px-1.5 text-[11px] font-semibold text-accent">Author</span>}
           <span className="text-fg-3">· {timeAgo(c.createdAt)}</span>
+          {!reply && c.id === accepted && <span className="ml-1 inline-flex items-center gap-1 font-semibold text-success"><CheckCircle2 className="size-3.5" /> Accepted answer</span>}
         </div>
         <p className="mt-0.5 text-body leading-relaxed break-words whitespace-pre-wrap">{c.body}</p>
         <div className="mt-1 flex items-center gap-4 text-micro font-semibold text-fg-3">
+          <button type="button" aria-pressed={!!c.liked} aria-label={`Like ${c.author.nickname}'s ${isQuestion && !reply ? "answer" : "comment"}`} className={cn("-my-2 flex min-h-8 items-center gap-1 hover:text-fg", c.liked && "text-danger hover:text-danger")} onClick={() => like(c)}>
+            <Heart className={cn("size-3.5", c.liked && "fill-current")} />{(c.likes ?? 0) > 0 && <span className="tabular">{c.likes}</span>}
+          </button>
+          {isQuestion && !reply && asker && c.author.id !== me.id && (
+            <button type="button" aria-pressed={c.id === accepted} className={cn("flex items-center gap-1 hover:text-fg", c.id === accepted && "text-success hover:text-success")} onClick={() => accept(c)}>
+              <CheckCircle2 className="size-3.5" /> {c.id === accepted ? "Accepted" : "Accept answer"}
+            </button>
+          )}
           <button
             type="button"
             className="hover:text-fg"
@@ -103,7 +144,7 @@ export function Comments({ post, onCount, sheet }: { post: Post; onCount?: (delt
             </div>
           ))
         ) : top.length === 0 ? (
-          <Empty icon={<MessageCircle />} title="No comments yet" text="Start the conversation." className="py-8" />
+          <Empty icon={<MessageCircle />} title={isQuestion ? "No answers yet" : "No comments yet"} text={isQuestion ? "Know the answer? Share it." : "Start the conversation."} className="py-8" />
         ) : (
           top.map((c) => (
             <div key={c.id}>
@@ -115,7 +156,7 @@ export function Comments({ post, onCount, sheet }: { post: Post; onCount?: (delt
           ))
         )}
       </div>
-      <div className={cn("bg-surface pt-3", sheet ? "sticky bottom-0 -mx-6 -mb-6 border-t border-line px-6 pb-4" : "mt-6")}>
+      <div className={cn("pt-3", sheet ? "sticky bottom-0 -mx-6 -mb-6 border-t border-line bg-surface px-6 pb-4" : "mt-6")}>
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 text-caption text-fg-2">
             <CornerDownRight className="size-4" /> Replying to <strong className="text-fg">{replyTo.author.nickname}</strong>
@@ -136,10 +177,10 @@ export function Comments({ post, onCount, sheet }: { post: Post; onCount?: (delt
             }}
             maxLength={1000}
             rows={1}
-            placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
-            className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border border-line bg-surface-2/60 px-4 py-2.5 text-body outline-none focus:border-accent"
+            placeholder={replyTo ? "Write a reply…" : isQuestion ? "Write an answer…" : "Add a comment…"}
+            className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border border-transparent bg-surface-2 px-4 py-2.5 text-body outline-none focus:border-accent"
           />
-          <IconButton label="Send" onClick={send} disabled={busy || !text.trim()} className="mb-0.5 bg-accent text-white hover:bg-accent disabled:opacity-40">
+          <IconButton label="Send" onClick={send} disabled={busy || !text.trim()} className="mb-0.5 bg-accent text-on-accent hover:bg-accent disabled:opacity-40">
             <Send className="size-[18px]" />
           </IconButton>
         </div>

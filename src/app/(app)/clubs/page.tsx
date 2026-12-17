@@ -4,9 +4,9 @@ import { useState } from "react";
 import useSWR from "swr";
 import { BadgeCheck, Plus, Search, ShieldCheck } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
-import { HeroBand } from "@/components/motion";
+import { PageLead } from "@/components/motion";
 import { ButtonLink, Empty, ErrorState, Input, Select, Skeleton, Tabs } from "@/components/ui/core";
-import { ClubCard, ExploreNav } from "@/components/groups";
+import { ClubCard } from "@/components/groups";
 import { useInterests } from "@/components/pickers";
 import { useUser } from "@/components/providers";
 import type { ClubSummary } from "@/lib/types";
@@ -28,32 +28,29 @@ export default function ClubsPage() {
   const { data, error, isLoading, mutate } = useSWR<{ items: ClubSummary[] }>(`/api/clubs?${params}`, { keepPreviousData: true });
   return (
     <>
-      <PageHeader title="Clubs" subtitle="Verified local clubs and organisations" bell actions={!me.isMinor ? <ButtonLink href="/clubs/apply" size="sm"><Plus className="size-4" /> Register<span className="max-sm:hidden"> a club</span></ButtonLink> : undefined} />
+      <PageHeader width="lg" title="Clubs" lead bell actions={!me.isMinor ? <ButtonLink href="/clubs/apply" size="sm"><Plus className="size-4" /> <span>Register<span className="max-sm:hidden"> a club</span></span></ButtonLink> : undefined} />
       <PageBody width="lg">
-        <HeroBand
-          compact
+        <PageLead
           className="mb-6"
           image="/landing/club_music_band.webp"
           alt="A band playing together: a bass player in front, a guitarist and a drummer behind"
-          eyebrow="Clubs"
-          title="Real clubs, near you."
-          accent="Checked before they're listed."
+          title="Real clubs, near you. Checked before they're listed."
           text="Sports teams, music schools, studios and associations. Each one is reviewed by our team before it appears here."
+          actions={!me.isMinor && <ButtonLink href="/clubs/apply" className="max-lg:hidden"><Plus className="size-4" /> Register a club</ButtonLink>}
         />
-        <ExploreNav />
-        <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="mb-5 grid grid-cols-2 items-center gap-3 max-md:[&>:first-child]:col-span-2 md:grid-cols-3 lg:flex">
           <Tabs value={tab} onChange={setTab} items={[{ value: "discover", label: "Discover" }, { value: "mine", label: "My clubs" }]} />
-          <div className="relative min-w-52 flex-1">
+          <div className="relative col-span-2 lg:min-w-52 lg:flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-[18px] -translate-y-1/2 text-fg-3" />
             <Input aria-label="Search clubs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clubs" className="pl-11" />
           </div>
-          <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="w-44">
+          <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="w-full lg:w-44">
             <option value="">All categories</option>
             {(interests ?? []).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Select>
-          <Input aria-label="City" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className="w-36" />
+          <Input aria-label="City" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className="w-full lg:w-36" />
           {tab === "discover" && (
-            <Select aria-label="Sort clubs" value={sort} onChange={(e) => setSort(e.target.value as "" | "new")} className="w-44">
+            <Select aria-label="Sort clubs" value={sort} onChange={(e) => setSort(e.target.value as "" | "new")} className="w-full lg:w-44">
               <option value="">Recommended</option>
               <option value="new">Newly verified</option>
             </Select>
@@ -75,7 +72,7 @@ export default function ClubsPage() {
             />
           )
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((c) => <ClubCard key={c.id} club={c} />)}</div>
+          <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((c) => <ClubCard key={c.id} club={c} />)}</div>
         )}
         <p className="mt-8 flex items-center justify-center gap-2 text-center text-caption text-fg-3"><BadgeCheck className="size-4 shrink-0 text-accent" /> Every club is checked by the TOGETHER team with official documents before it appears here.</p>
       </PageBody>

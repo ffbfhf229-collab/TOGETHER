@@ -5,8 +5,8 @@ public website. TOGETHER is one Next.js app plus PostgreSQL. It has no other
 moving parts, but going public needs a few real services and decisions that
 the code can't make for you. They're listed first.
 
-> **Free public test version:** step-by-step on Render + Neon + Cloudflare R2 +
-> Brevo + Stripe test mode, at zero hosting cost: **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)**
+> **Free public test version:** step-by-step on Render Free + Neon Free +
+> Firebase Authentication Spark + Cloudinary Free, at zero hosting cost: **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)**
 > (`render.yaml` is the Render Blueprint). This file covers a self-managed server.
 
 > **Status:** the app is feature-complete for a web launch, but it is **not
@@ -179,6 +179,10 @@ bucket separately.
    `STRIPE_WEBHOOK_SECRET`.
 4. Plans only change when Stripe's webhook confirms a payment. The app never
    grants a paid plan on its own.
+5. Subscription Coin rewards are off and set to 0 until the owner sets them in
+   the owner console (Economy → Coins economy). They are paid once per paid
+   invoice from the verified webhook, taken back after a full refund, and members keep
+   Coins they earned after cancelling.
 
 ## 7 · Calls (WebRTC)
 

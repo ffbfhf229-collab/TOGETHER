@@ -1,23 +1,25 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
-  AppWindow, Ban, BellRing, ChevronRight, CreditCard, Download, FileText, Globe2, HelpCircle, KeyRound, LifeBuoy, Link2, Lock, LogOut, Mail, Monitor, Palette, Pencil, Send, ShieldCheck, Smartphone, Trash2, UserRound, Bell, EyeOff,
+  Volume2, AppWindow, Ban, BellRing, ChevronRight, CreditCard, Download, FileText, Globe2, HelpCircle, KeyRound, LifeBuoy, Link2, Lock, LogOut, Mail, Monitor, Palette, Pencil, Send, ShieldCheck, Smartphone, Trash2, UserRound, Bell, EyeOff, SlidersHorizontal,
 } from "lucide-react";
+import { SoundSettings } from "@/components/sound-settings";
+import { PasskeysCard } from "@/components/passkeys";
 import { PageBody, PageHeader } from "@/components/shell";
-import { FeedPreferencesCard } from "@/components/feed-preferences";
+import { FeedSettings } from "@/components/feed-settings";
 import { DownloadAppLink } from "@/components/install";
 import { Avatar, Badge, Button, ButtonLink, Card, Empty, Input, Notice, PlanBadge, Select, SectionTitle, Skeleton, Switch, Textarea } from "@/components/ui/core";
 import { Confirm, Modal } from "@/components/ui/overlay";
-import { AccentPicker, ThemeSwitcher, useAppearance } from "@/components/theme";
+import { AccentPicker, ThemeGallery, ThemeSwitcher, useAppearance } from "@/components/theme";
 import { useMe, useUser } from "@/components/providers";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/client";
 import { cn } from "@/lib/cn";
-import { PLANS, PRIVACY_OPTIONS, SUPPORT_CATEGORIES, formatEuro, hasProfileExtras } from "@/lib/constants";
+import { PRIVACY_OPTIONS, SUPPORT_CATEGORIES, formatMoney, hasProfileExtras, isLegacyPlan, planName, type Plan, type SubscriptionPlan } from "@/lib/constants";
 import { timeAgo } from "@/lib/format";
 import { APP_ICONS, NOTIFY_PREFS, NOTIFY_PREF_KEYS, type DensityPref, type GlassPref, type MotionPref, type NotifyPref, type Preferences } from "@/lib/preferences";
 import type { Interest } from "@/lib/types";
@@ -25,12 +27,14 @@ import type { Interest } from "@/lib/types";
 const TABS = [
   { id: "profile", label: "Profile", icon: <UserRound /> },
   { id: "account", label: "Account", icon: <KeyRound /> },
+  { id: "feed", label: "Feed preferences", icon: <SlidersHorizontal /> },
   { id: "privacy", label: "Privacy & safety", icon: <Lock /> },
   { id: "notifications", label: "Notifications", icon: <Bell /> },
+  { id: "sounds", label: "Sounds", icon: <Volume2 /> },
   { id: "appearance", label: "Appearance", icon: <Palette /> },
   { id: "icon", label: "App icon", icon: <AppWindow /> },
   { id: "subscription", label: "Subscription", icon: <CreditCard /> },
-  { id: "sessions", label: "Devices", icon: <Monitor /> },
+  { id: "sessions", label: "Sign-in & devices", icon: <Monitor /> },
   { id: "blocked", label: "Blocked people", icon: <Ban /> },
   { id: "data", label: "Your data", icon: <FileText /> },
   { id: "help", label: "Help", icon: <LifeBuoy /> },
@@ -40,16 +44,23 @@ type TabId = (typeof TABS)[number]["id"];
 export function SettingsView({ initialTab, supportEmail }: { initialTab: string; supportEmail: string | null }) {
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === initialTab) ? (initialTab as TabId) : "profile");
   const router = useRouter();
+  const sections = useRef<HTMLElement>(null);
+  // On phones the sections scroll sideways: keep the open one in sight.
+  useEffect(() => {
+    const nav = sections.current;
+    const open = nav?.querySelector<HTMLElement>("[aria-current=page]");
+    if (nav && open && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: open.offsetLeft - (nav.clientWidth - open.offsetWidth) / 2 });
+  }, [tab]);
   const pick = (t: TabId) => {
     setTab(t);
     router.replace(`/settings?tab=${t}`, { scroll: false });
   };
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader width="lg" title="Settings" />
       <PageBody width="lg">
         <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-          <nav aria-label="Settings sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 scrollbar-none md:sticky md:top-6 md:mx-0 md:flex-col md:self-start md:overflow-visible md:px-0">
+          <nav ref={sections} aria-label="Settings sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 scrollbar-none md:sticky md:rounded-[var(--radius-card)] md:border md:border-[var(--card-edge)] md:[background:var(--card-sheen),var(--card-fill)] md:shadow-[inset_0_1px_0_var(--card-hi),var(--shadow-card)] md:top-[calc(var(--top)+16px)] md:mx-0 md:flex-col md:self-start md:overflow-visible md:p-2">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -57,8 +68,8 @@ export function SettingsView({ initialTab, supportEmail }: { initialTab: string;
                 aria-current={tab === t.id ? "page" : undefined}
                 onClick={() => pick(t.id)}
                 className={cn(
-                  "flex shrink-0 items-center gap-3 rounded-2xl px-3.5 py-2.5 text-callout font-medium whitespace-nowrap transition [&_svg]:size-[18px]",
-                  tab === t.id ? "bg-surface-2 text-fg" : "text-fg-2 hover:bg-surface-2/60",
+                  "press flex shrink-0 items-center gap-3 rounded-full px-3.5 py-2.5 text-callout font-medium whitespace-nowrap transition md:rounded-[14px] [&_svg]:size-[18px]",
+                  tab === t.id ? "bg-[color-mix(in_srgb,var(--fg)_10%,transparent)] text-fg shadow-[inset_0_0_0_1px_var(--line),inset_0_1px_0_var(--card-hi)]" : "text-fg-2 hover:bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] max-md:shadow-[inset_0_0_0_1px_var(--line)]",
                 )}
               >
                 <span className={tab === t.id ? "text-accent" : "text-fg-3"}>{t.icon}</span>
@@ -66,15 +77,17 @@ export function SettingsView({ initialTab, supportEmail }: { initialTab: string;
               </button>
             ))}
           </nav>
-          <div className="min-w-0 space-y-5">
+          <div key={tab} className="settings-surface reveal min-w-0 space-y-5">
             {tab === "profile" && <ProfileTab />}
             {tab === "account" && <AccountTab pick={pick} />}
+            {tab === "feed" && <FeedSettings />}
             {tab === "privacy" && <PrivacyTab />}
             {tab === "notifications" && <NotificationsTab />}
+            {tab === "sounds" && <SoundSettings />}
             {tab === "appearance" && <AppearanceTab />}
             {tab === "icon" && <AppIconTab />}
             {tab === "subscription" && <SubscriptionTab />}
-            {tab === "sessions" && <SessionsTab />}
+            {tab === "sessions" && <div className="space-y-6"><PasskeysCard /><SessionsTab /></div>}
             {tab === "blocked" && <BlockedTab />}
             {tab === "data" && <DataTab />}
             {tab === "help" && <HelpTab supportEmail={supportEmail} />}
@@ -95,7 +108,7 @@ function ProfileTab() {
   const p = data?.profile;
   return (
     <>
-      <Card className="p-5">
+      <Card>
         <div className="flex items-center gap-4">
           <Avatar src={me.avatarUrl} name={me.nickname} size={64} />
           <div className="min-w-0 flex-1">
@@ -119,7 +132,7 @@ function ProfileTab() {
           <ButtonLink href={`/u/${me.nickname}`} variant="secondary"><UserRound className="size-4" /> View my profile</ButtonLink>
         </div>
       </Card>
-      <Card className="p-5 text-callout">
+      <Card className="text-callout">
         <SectionTitle>In Edit profile you can change</SectionTitle>
         <ul className="grid gap-x-6 gap-y-2 text-fg-2 sm:grid-cols-2">
           <li>Display name and @nickname</li>
@@ -128,7 +141,7 @@ function ProfileTab() {
           <li>Interests, languages and goals</li>
           <li>When you&apos;re usually free (for Planet)</li>
           <li>Rounded location for distance search</li>
-          <li>Pinned post{hasProfileExtras(me.plan) ? "" : " (Plus)"}</li>
+          <li>Pinned post{hasProfileExtras(me.plan) ? "" : " (Premium)"}</li>
         </ul>
         <p className="mt-3 text-caption text-fg-3">Who sees your profile, age and city is set in <strong className="font-semibold">Privacy &amp; safety</strong>.</p>
       </Card>
@@ -166,7 +179,7 @@ function AccountTab({ pick }: { pick: (t: TabId) => void }) {
   };
   return (
     <>
-      <Card className="p-5">
+      <Card>
         <div className="flex items-center gap-4">
           <Avatar src={me.avatarUrl} name={me.nickname} size={56} />
           <div className="min-w-0 flex-1">
@@ -187,7 +200,7 @@ function AccountTab({ pick }: { pick: (t: TabId) => void }) {
         </div>
         {me.isMinor && <p className="mt-3 text-caption text-fg-3">Teen account (13–17): you only meet other teens, and adults can&apos;t find or message you.</p>}
       </Card>
-      <Card className="space-y-4 p-5">
+      <Card className="space-y-4">
         <SectionTitle><span className="flex items-center gap-2"><KeyRound className="size-5 text-accent" /> Change password</span></SectionTitle>
         <Input label="Current password" type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} error={errors.currentPassword} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -196,14 +209,14 @@ function AccountTab({ pick }: { pick: (t: TabId) => void }) {
         </div>
         <Button loading={busy} onClick={change}>Change password</Button>
       </Card>
-      <Card className="p-5 text-callout">
+      <Card className="text-callout">
         <SectionTitle><span className="flex items-center gap-2"><Link2 className="size-5 text-accent" /> Connected accounts</span></SectionTitle>
         <p className="text-fg-2">You sign in with your e-mail address and password. TOGETHER doesn&apos;t offer Google, Apple or Facebook sign-in, so no other accounts are connected and none of them receive data from TOGETHER.</p>
       </Card>
       <Card className="divide-y divide-line">
-        <button type="button" onClick={() => pick("subscription")} className="flex w-full items-center gap-3 p-4 text-left text-body hover:bg-surface-2/60">
+        <button type="button" onClick={() => pick("subscription")} className="row-hover flex w-full items-center gap-3 py-4 text-left text-body">
           <CreditCard className="size-5 text-fg-3" />
-          <span className="flex-1">Subscription <span className="text-fg-3">· {PLANS[me.plan].name}</span></span>
+          <span className="flex-1">Subscription <span className="text-fg-3">· {planName(me.plan)}</span></span>
           <ChevronRight className="size-4 text-fg-3" />
         </button>
         <button type="button" onClick={() => pick("data")} className="flex w-full items-center gap-3 p-4 text-left text-body hover:bg-surface-2/60">
@@ -217,7 +230,7 @@ function AccountTab({ pick }: { pick: (t: TabId) => void }) {
           <ChevronRight className="size-4" />
         </button>
       </Card>
-      <Card className="p-5">
+      <Card>
         <Button
           variant="secondary"
           onClick={async () => {
@@ -273,7 +286,12 @@ function PrivacyTab() {
   const planetOff = s.invisible || s.friend_requests_from !== "everyone";
   return (
     <>
-      <Card className="space-y-5 p-5">
+      <Link href="/safety" className="flex items-center gap-3 rounded-card bg-accent-soft p-4 text-callout transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_18%,transparent)]">
+        <ShieldCheck className="size-5 shrink-0 text-accent" aria-hidden />
+        <span className="flex-1"><strong className="font-semibold">Trust & Safety</strong><span className="block text-caption text-fg-2">Privacy check, decisions about your account, appeals, reports and verification.</span></span>
+        <ChevronRight className="size-4 text-fg-3" aria-hidden />
+      </Link>
+      <Card className="space-y-5">
         <SectionTitle>Who can find and reach you</SectionTitle>
         <Switch checked={s.invisible} onChange={(v) => update({ invisible: v })} label={<span className="flex items-center gap-2"><EyeOff className="size-4" /> Invisible mode</span>} description="You won't appear in Find Friends or Planet. Friends and people you write to still see you." />
         <Select label="Friend requests from" value={s.friend_requests_from} onChange={(e) => update({ friend_requests_from: e.target.value as Privacy["friend_requests_from"] })}>
@@ -292,7 +310,7 @@ function PrivacyTab() {
           </p>
         </div>
       </Card>
-      <Card className="space-y-5 p-5">
+      <Card className="space-y-5">
         <SectionTitle>Your profile</SectionTitle>
         <Select label="Who can see your profile" value={s.profile_visibility} onChange={(e) => update({ profile_visibility: e.target.value as Privacy["profile_visibility"] })}>
           {Object.entries(PRIVACY_OPTIONS.profile_visibility).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -315,8 +333,7 @@ function PrivacyTab() {
         <Switch checked={s.show_age} onChange={(v) => update({ show_age: v })} label="Show my age" />
         <Switch checked={s.show_online} onChange={(v) => update({ show_online: v })} label="Show when I'm online" description="When this is off, nobody sees your online status or when you were last active, and you don't see theirs." />
       </Card>
-      <FeedPreferencesCard />
-      <Card className="p-5 text-callout text-fg-2">
+      <Card className="text-callout text-fg-2">
         <SectionTitle>Safety</SectionTitle>
         <ul className="space-y-2">
           <li>TOGETHER never shows your exact location. Distance search uses a rounded area you can remove in <Link href="/profile/edit" className="font-semibold text-accent">Edit profile</Link>.</li>
@@ -365,14 +382,14 @@ function NotificationsTab() {
   const n = prefs.data.preferences.notify;
   return (
     <>
-      <Card className="space-y-5 p-5">
+      <Card className="space-y-5">
         <SectionTitle>In the app</SectionTitle>
         {NOTIFY_PREF_KEYS.map((k) => (
           <Switch key={k} checked={n[k]} onChange={(v) => void setPref(k, v)} label={NOTIFY_PREFS[k].label} description={NOTIFY_PREFS[k].hint} />
         ))}
         <p className="text-caption text-fg-3">Safety, account and payment notices are always delivered. Messages always arrive in your chats; this only controls alerts.</p>
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle><span className="flex items-center gap-2"><BellRing className="size-5 text-accent" /> Desktop and phone alerts</span></SectionTitle>
         <p className="text-callout text-fg-2">Pop-up alerts for new messages while TOGETHER is open in another tab or in the background.</p>
         <div className="mt-4">
@@ -396,7 +413,7 @@ function NotificationsTab() {
           )}
         </div>
       </Card>
-      <Card className="space-y-5 p-5">
+      <Card className="space-y-5">
         <SectionTitle>E-mail</SectionTitle>
         <Switch checked={s.email_notifications} onChange={(v) => update({ email_notifications: v })} label="Activity e-mails" description="Friend requests, team applications, event changes and club decisions. Security e-mails are always sent." />
         <Switch
@@ -441,17 +458,22 @@ function AppearanceTab() {
   const { motion, glass, density, set } = useAppearance();
   return (
     <>
-      <Card className="p-5">
+      <Card hero>
         <SectionTitle>Theme</SectionTitle>
-        <p className="mb-4 text-callout text-fg-2">Light, dark, or follow your device.</p>
+        <p className="mb-4 text-callout text-fg-2">The ground, its light and every surface change together. Saved on this device.</p>
+        <ThemeGallery />
+      </Card>
+      <Card>
+        <SectionTitle>Light or dark</SectionTitle>
+        <p className="mb-4 text-callout text-fg-2">Dark is the TOGETHER default. Light keeps your theme&apos;s light on a bright ground.</p>
         <ThemeSwitcher className="w-full max-w-md" labels />
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Accent colour</SectionTitle>
         <p className="mb-4 text-callout text-fg-2">Used for buttons, links and highlights. Saved to your account, so your other devices follow.</p>
         <AccentPicker />
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Motion</SectionTitle>
         <div role="radiogroup" aria-label="Motion" className="grid gap-2 sm:grid-cols-3">
           {MOTION_OPTIONS.map((o) => (
@@ -461,7 +483,7 @@ function AppearanceTab() {
               role="radio"
               aria-checked={motion === o.v}
               onClick={() => void set({ motion: o.v })}
-              className={cn("rounded-2xl border p-3.5 text-left transition", motion === o.v ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}
+              className={cn("flex flex-col rounded-field p-3.5 text-left transition-[background-color,box-shadow]", motion === o.v ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent),var(--glow-accent)]" : "bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] shadow-[inset_0_0_0_1px_var(--line)] hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]")}
             >
               <span className="block text-body font-semibold">{o.label}</span>
               <span className="mt-0.5 block text-caption text-fg-2">{o.hint}</span>
@@ -469,7 +491,7 @@ function AppearanceTab() {
           ))}
         </div>
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Transparency</SectionTitle>
         <p className="mb-4 text-callout text-fg-2">How see-through the navigation, menus and dialogs are.</p>
         <div role="radiogroup" aria-label="Transparency" className="grid gap-2 sm:grid-cols-3">
@@ -480,7 +502,7 @@ function AppearanceTab() {
               role="radio"
               aria-checked={glass === o.v}
               onClick={() => void set({ glass: o.v })}
-              className={cn("rounded-2xl border p-3.5 text-left transition", glass === o.v ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}
+              className={cn("flex flex-col rounded-field p-3.5 text-left transition-[background-color,box-shadow]", glass === o.v ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent),var(--glow-accent)]" : "bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] shadow-[inset_0_0_0_1px_var(--line)] hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]")}
             >
               <span className="block text-body font-semibold">{o.label}</span>
               <span className="mt-0.5 block text-caption text-fg-2">{o.hint}</span>
@@ -488,7 +510,7 @@ function AppearanceTab() {
           ))}
         </div>
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Density</SectionTitle>
         <p className="mb-4 text-callout text-fg-2">How much space there is between things. Text size stays the same.</p>
         <div role="radiogroup" aria-label="Density" className="grid gap-2 sm:grid-cols-2">
@@ -499,7 +521,7 @@ function AppearanceTab() {
               role="radio"
               aria-checked={density === o.v}
               onClick={() => void set({ density: o.v })}
-              className={cn("rounded-2xl border p-3.5 text-left transition", density === o.v ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}
+              className={cn("flex flex-col rounded-field p-3.5 text-left transition-[background-color,box-shadow]", density === o.v ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent),var(--glow-accent)]" : "bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] shadow-[inset_0_0_0_1px_var(--line)] hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]")}
             >
               <span className="block text-body font-semibold">{o.label}</span>
               <span className="mt-0.5 block text-caption text-fg-2">{o.hint}</span>
@@ -525,7 +547,7 @@ function AppIconTab() {
   const installed = useSyncExternalStore(subscribeDisplayMode, readStandalone, () => false);
   return (
     <>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>App icon</SectionTitle>
         <div role="radiogroup" aria-label="App icon" className="grid grid-cols-3 gap-3 sm:grid-cols-6">
           {APP_ICONS.map((i) => (
@@ -535,16 +557,16 @@ function AppIconTab() {
               role="radio"
               aria-checked={appIcon === i.v}
               onClick={() => void set({ appIcon: i.v })}
-              className={cn("flex flex-col items-center gap-2 rounded-2xl border p-3 transition", appIcon === i.v ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}
+              className={cn("flex flex-col items-center gap-2 rounded-field p-3 transition-[background-color,box-shadow]", appIcon === i.v ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent),var(--glow-accent)]" : "bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] shadow-[inset_0_0_0_1px_var(--line)] hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]")}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/icons/app-${i.v}.svg`} alt="" className="size-14 rounded-[22%] shadow-card" />
+              <img src={`/icons/app-${i.v}.svg`} alt="" className="size-14 rounded-[22%]" />
               <span className="text-caption font-semibold">{i.label}</span>
             </button>
           ))}
         </div>
       </Card>
-      <Card className="space-y-3 p-5 text-callout text-fg-2">
+      <Card className="space-y-3 text-callout text-fg-2">
         <SectionTitle className="mb-1">How the icon changes</SectionTitle>
         <p><strong className="font-semibold text-fg">Browser tab:</strong> changes right away, on every device where you&apos;re signed in.</p>
         <p><strong className="font-semibold text-fg">Installed app:</strong> TOGETHER is a web app. When you install it (Chrome or Edge: menu → <em>Install TOGETHER</em>; iPhone Safari: Share → <em>Add to Home Screen</em>), it uses the icon chosen here.</p>
@@ -560,11 +582,11 @@ function AppIconTab() {
 
 type Billing = {
   configured: boolean;
-  plan: "free" | "plus" | "master";
+  plan: Plan;
   canPay: boolean;
   payBlocker: string | null;
-  subscriptions: { id: string; plan: "plus" | "master" | "club"; club: { id: string; name: string; slug: string } | null; source: string; status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }[];
-  payments: { id: string; kind: string; plan: string | null; amountCents: number; currency: string; status: string; description: string; createdAt: string }[];
+  subscriptions: { id: string; plan: SubscriptionPlan; club: { id: string; name: string; slug: string } | null; source: string; status: string; interval: "month" | "year" | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }[];
+  payments: { id: string; kind: string; plan: string | null; amountCents: number; refundedCents?: number; currency: string; status: string; description: string; createdAt: string }[];
   clubs: { id: string; slug: string; name: string; status: string; planActive: boolean }[];
 };
 
@@ -603,18 +625,18 @@ function SubscriptionTab() {
   };
   return (
     <>
-      <Card className="p-5">
+      <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-caption text-fg-3">Your plan</p>
-            <p className="flex items-center gap-2 text-2xl font-semibold">{PLANS[me.plan].name}<PlanBadge plan={me.plan} /></p>
+            <p className="flex items-center gap-2 text-2xl font-semibold">{planName(me.plan)}{isLegacyPlan(me.plan) && <span className="text-callout font-normal text-fg-3">(earlier plan)</span>}<PlanBadge plan={me.plan} /></p>
           </div>
           <ButtonLink href="/premium" variant={me.plan === "free" ? "primary" : "secondary"}>{me.plan === "free" ? "Upgrade" : "Compare plans"}</ButtonLink>
         </div>
         {!data.configured && <Notice tone="warning" className="mt-4">Online payments aren&apos;t set up on this server yet.</Notice>}
       </Card>
 
-      <Card className="p-5">
+      <Card>
         <SectionTitle action={live.some((s) => s.source === "stripe") && data.configured ? <Button size="sm" variant="secondary" loading={busy === "portal"} onClick={portal}>Payment methods & invoices</Button> : undefined}>Subscriptions</SectionTitle>
         {!live.length ? (
           <p className="text-callout text-fg-2">No active subscriptions.</p>
@@ -623,9 +645,9 @@ function SubscriptionTab() {
             {live.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{PLANS[s.plan].name}{s.club && <> · <Link href={`/clubs/${s.club.slug}`} className="text-accent">{s.club.name}</Link></>}</p>
+                  <p className="font-semibold">{planName(s.plan)}{s.club && <> · <Link href={`/clubs/${s.club.slug}`} className="text-accent">{s.club.name}</Link></>}</p>
                   <p className="text-caption text-fg-3">
-                    {formatEuro(PLANS[s.plan].priceCents)}/month ·{" "}
+                    {s.interval === "year" ? "Billed yearly" : "Billed monthly"} ·{" "}
                     {s.status === "past_due" ? <span className="text-danger">Payment failed, please update your card</span> : s.cancelAtPeriodEnd ? `Ends ${s.currentPeriodEnd ? new Date(s.currentPeriodEnd).toLocaleDateString("en-GB") : "soon"}` : s.currentPeriodEnd ? `Renews ${new Date(s.currentPeriodEnd).toLocaleDateString("en-GB")}` : "Active"}
                     {s.source !== "stripe" && " · granted by TOGETHER"}
                   </p>
@@ -642,13 +664,13 @@ function SubscriptionTab() {
       </Card>
 
       {data.clubs.length > 0 && (
-        <Card className="p-5">
+        <Card>
           <SectionTitle>Your clubs</SectionTitle>
           <ul className="divide-y divide-line">
             {data.clubs.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-2.5">
                 <span className="flex-1 font-semibold">{c.name}</span>
-                <Badge tone={c.planActive ? "success" : "neutral"}>{c.planActive ? "Club plan active" : c.status.replace("_", " ")}</Badge>
+                <Badge tone={c.planActive ? "success" : "neutral"}>{c.planActive ? "TOGETHER CLUB active" : c.status.replace("_", " ")}</Badge>
                 <ButtonLink href={`/clubs/${c.slug}/manage`} size="sm" variant="ghost">Manage</ButtonLink>
               </li>
             ))}
@@ -656,7 +678,7 @@ function SubscriptionTab() {
         </Card>
       )}
 
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Payment history</SectionTitle>
         {!data.payments.length ? <p className="text-callout text-fg-2">No payments yet.</p> : (
           <ul className="divide-y divide-line text-callout">
@@ -664,7 +686,10 @@ function SubscriptionTab() {
               <li key={p.id} className="flex items-center gap-3 py-2.5">
                 <span className="w-24 shrink-0 text-fg-3">{new Date(p.createdAt).toLocaleDateString("en-GB")}</span>
                 <span className="min-w-0 flex-1 truncate">{p.description}</span>
-                <span className={cn("font-semibold tabular-nums", p.status !== "succeeded" && p.status !== "paid" && "text-fg-3 line-through")}>{formatEuro(p.amountCents)}</span>
+                <span className={cn("font-semibold tabular-nums", p.status !== "succeeded" && p.status !== "paid" && "text-fg-3 line-through")}>{formatMoney(p.amountCents, p.currency)}</span>
+                {(p.refundedCents ?? 0) > 0 && p.status !== "refunded" && <span className="text-caption text-fg-3">{formatMoney(p.refundedCents!, p.currency)} refunded</span>}
+                {p.status === "failed" && <span className="text-caption text-danger">Failed</span>}
+                {p.status === "refunded" && <span className="text-caption text-fg-3">Refunded</span>}
               </li>
             ))}
           </ul>
@@ -675,8 +700,8 @@ function SubscriptionTab() {
       <Confirm
         open={!!cancel}
         onClose={() => setCancel(null)}
-        title={`Cancel ${cancel ? PLANS[cancel.plan].name : ""}?`}
-        text={cancel?.plan === "club" ? "Your club stays public until the end of the paid period, then it's hidden until you reactivate the Club plan." : "You keep all features until the end of the paid period. No further payments are taken."}
+        title={`Cancel ${cancel ? planName(cancel.plan) : ""}?`}
+        text={cancel?.plan === "club" ? "Your club stays public until the end of the paid period, then it's hidden until you reactivate TOGETHER CLUB." : "You keep all features until the end of the paid period. No further payments are taken."}
         confirmLabel="Cancel subscription"
         danger
         loading={!!cancel && busy === cancel.id}
@@ -700,12 +725,12 @@ function SessionsTab() {
   };
   if (isLoading || !data) return <Skeleton className="h-40 rounded-card" />;
   return (
-    <Card className="p-5">
+    <Card>
       <SectionTitle action={data.items.length > 1 ? <Button size="sm" variant="secondary" onClick={() => revoke({ others: true })}>Sign out all others</Button> : undefined}>Signed-in devices</SectionTitle>
       <ul className="divide-y divide-line">
         {data.items.map((s) => (
           <li key={s.id} className="flex items-center gap-3 py-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-surface-2 text-fg-2">{/Android|iOS/.test(s.device) ? <Smartphone className="size-5" /> : <Monitor className="size-5" />}</span>
+            <span className="flex size-10 items-center justify-center text-fg-2">{/Android|iOS/.test(s.device) ? <Smartphone className="size-5" /> : <Monitor className="size-5" />}</span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{s.device}{s.current && <Badge tone="success" className="ml-2">This device</Badge>}</p>
               <p className="text-caption text-fg-3">Active {timeAgo(s.lastSeenAt)} · signed in {new Date(s.createdAt).toLocaleDateString("en-GB")}</p>
@@ -726,7 +751,7 @@ function BlockedTab() {
   return (
     <Card className="divide-y divide-line">
       {data.items.map((b) => (
-        <div key={b.id} className="flex items-center gap-3 px-4 py-3">
+        <div key={b.id} className="flex items-center gap-3 py-3">
           <Avatar src={b.avatarUrl} name={b.nickname} size={40} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{b.nickname}</p>
@@ -762,12 +787,12 @@ function DataTab() {
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Download your data</SectionTitle>
         <p className="text-callout text-fg-2">Get a copy of everything TOGETHER stores about you (profile, posts, messages, friends, payments and more) as a JSON file.</p>
         <a href="/api/account/export" download className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-surface-2 px-4 text-callout font-semibold transition hover:bg-surface-3"><Download className="size-4" /> Download my data</a>
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Agreements</SectionTitle>
         {consent.data ? (
           <>
@@ -795,7 +820,7 @@ function DataTab() {
           <Link href="/legal/imprint">Imprint</Link>
         </div>
       </Card>
-      <Card className="border-danger/30 p-5">
+      <Card>
         <SectionTitle>Delete account</SectionTitle>
         <p className="text-callout text-fg-2">Permanently deletes your profile, posts, comments, friends, photos and message contents. Active subscriptions are cancelled. Payment records are kept anonymised as required by tax law.</p>
         <Button variant="danger" className="mt-4" onClick={() => setDel(true)}><Trash2 className="size-4" /> Delete my account</Button>
@@ -854,7 +879,7 @@ type SupportItem = { id: string; category: keyof typeof SUPPORT_CATEGORIES; mess
 function HelpTab({ supportEmail }: { supportEmail: string | null }) {
   return (
     <>
-      <Card className="p-5">
+      <Card>
         <SectionTitle><span className="flex items-center gap-2"><HelpCircle className="size-5 text-accent" /> Frequently asked</span></SectionTitle>
         <div className="divide-y divide-line">
           {FAQ.map(([q, a]) => (
@@ -866,7 +891,7 @@ function HelpTab({ supportEmail }: { supportEmail: string | null }) {
         </div>
       </Card>
       <ReportProblem />
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Rules and policies</SectionTitle>
         <div className="grid gap-1 text-callout font-semibold sm:grid-cols-2">
           {[
@@ -880,7 +905,7 @@ function HelpTab({ supportEmail }: { supportEmail: string | null }) {
           ))}
         </div>
       </Card>
-      <Card className="p-5">
+      <Card>
         <SectionTitle>Contact</SectionTitle>
         {supportEmail ? (
           <a href={`mailto:${supportEmail}`} className="inline-flex items-center gap-2 font-semibold text-accent"><Mail className="size-4" />{supportEmail}</a>
@@ -922,7 +947,7 @@ function ReportProblem() {
   };
   const items = data?.items ?? [];
   return (
-    <Card className="space-y-4 p-5">
+    <Card className="space-y-4">
       <SectionTitle><span className="flex items-center gap-2"><LifeBuoy className="size-5 text-accent" /> Report a problem</span></SectionTitle>
       <p className="text-callout text-fg-2">Something broken, confusing or worrying? Tell us. To report a person or a post, use Report on it instead: that reaches our moderators faster.</p>
       <Select label="What is it about?" value={category} onChange={(e) => setCategory(e.target.value as keyof typeof SUPPORT_CATEGORIES)}>

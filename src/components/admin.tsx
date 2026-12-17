@@ -56,7 +56,7 @@ export function StatTile({ label, value, hint, href, tone }: { label: string; va
       {hint && <p className="mt-1.5 text-micro text-fg-3">{hint}</p>}
     </>
   );
-  const cls = "block rounded-card border border-line bg-surface p-4 shadow-card";
+  const cls = "frame lift block p-4";
   return href ? <Link href={href} className={cn(cls, "transition hover:-translate-y-0.5 hover:shadow-pop")}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
@@ -68,7 +68,7 @@ export function DailyBars({ title, data }: { title: string; data: { day: string;
   const total = data.reduce((s, d) => s + d.n, 0);
   const last = data[data.length - 1];
   return (
-    <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+    <div className="frame p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-body font-semibold">{title}</h3>
         <p className="text-caption text-fg-3"><span className="text-lg font-semibold text-fg tabular-nums">{total}</span> in 14 days</p>
@@ -148,7 +148,7 @@ export const fmtDate = (iso: string | null | undefined, time = false) =>
   iso ? new Date(iso).toLocaleString("en-GB", time ? { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cn("px-3 py-2.5 text-left text-micro font-semibold tracking-wide text-fg-3 uppercase", className)}>{children}</th>;
+  return <th className={cn("px-3 py-2.5 text-left text-micro font-semibold text-fg-3", className)}>{children}</th>;
 }
 export function Td({ children, className }: { children?: ReactNode; className?: string }) {
   return <td className={cn("px-3 py-2.5 align-middle", className)}>{children}</td>;

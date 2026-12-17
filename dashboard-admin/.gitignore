@@ -1,0 +1,5 @@
+node_modules/
+dist/
+stage/
+build/local-config.json
+*.log

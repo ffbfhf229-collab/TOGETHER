@@ -16,7 +16,14 @@ const PAGES = [
   ["/chats", /Messages|Chats/],
   ["/notifications", /Notifications/],
   ["/settings", /Settings/],
+  ["/safety", /Trust & Safety/],
+  ["/assistant", /TOGETHER AI/],
   ["/premium", null],
+  ["/shop", /^Shop$/],
+  ["/shop?tab=coins", /^Shop$/],
+  ["/shop?tab=quests", /^Shop$/],
+  ["/feedback", /Feedback Center/],
+  ["/profile/customize", /Customize profile/],
   ["/download", null],
 ];
 
@@ -43,7 +50,10 @@ for (const [path, heading] of PAGES) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBeLessThan(400);
     await expect(page).not.toHaveURL(/\/login|\/onboarding|\/verify-email/);
-    if (heading) await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
+    // The page title is always there for assistive tech. On wide screens a page with its own
+    // lead section keeps that title screen-reader-only, so what must be on screen is a heading.
+    if (heading) await expect(page.getByRole("heading", { name: heading }).first()).toBeAttached();
+    await expect(page.getByRole("heading").filter({ visible: true }).first()).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
     expect(await overflowsX(page), `${path} scrolls sideways`).toBe(false);
     if (info.project.name === "mobile" && path !== "/download") {
@@ -54,6 +64,25 @@ for (const [path, heading] of PAGES) {
     expect(problems, problems.join("\n")).toEqual([]);
   });
 }
+
+test("TOGETHER AI: ask, watch the answer stream in, no errors, fits the screen", async () => {
+  const problems = watch(page);
+  await page.goto("/assistant");
+  // The provider label comes from the client fetch: wait for hydration before typing.
+  await expect(page.getByText("Built-in guide · no external AI connected", { exact: true })).toBeVisible();
+  const box = page.getByPlaceholder(/Ask about clubs/);
+  await box.fill("What is TOGETHER Planet?");
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+  await box.press("Enter");
+  const log = page.locator("[aria-live=polite][aria-busy]");
+  await expect(log.getByText("What is TOGETHER Planet?")).toBeVisible();
+  await expect(log.locator(".rounded-bl-md").first()).toBeVisible({ timeout: 20_000 });
+  await expect(log).toHaveAttribute("aria-busy", "false", { timeout: 20_000 });
+  await expect(log.getByRole("alert")).toHaveCount(0);
+  expect((await log.locator(".rounded-bl-md").first().innerText()).length).toBeGreaterThan(40);
+  expect(await overflowsX(page), "/assistant scrolls sideways").toBe(false);
+  expect(problems, problems.join("\n")).toEqual([]);
+});
 
 test("/profile opens the member's own profile with their name", async () => {
   await page.goto("/profile");

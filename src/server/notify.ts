@@ -38,7 +38,10 @@ export type NotificationType =
   | "club_approved"
   | "club_announcement"
   | "support_request"
-  | "invite";
+  | "invite"
+  | "coins_reward"
+  | "coins_reversed"
+  | "feedback_update";
 
 const SOCIAL_TYPES = new Set<NotificationType>(["friend_request", "friend_accepted", "follow", "like", "comment", "reply", "application", "application_accepted", "application_declined", "group_added", "event_registration", "community_request", "friend_match", "call_missed", "invite"]);
 

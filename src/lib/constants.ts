@@ -1,79 +1,14 @@
 /** Product constants shared by the server and the browser. */
 
 export const APP_NAME = "TOGETHER";
-export const POLICY_VERSION = "2026-12-07";
+export const POLICY_VERSION = "2026-12-14";
 
-export type Plan = "free" | "plus" | "master";
-export type PaidPlan = "plus" | "master" | "club";
-
-export const PLANS: Record<
-  "free" | PaidPlan,
-  { name: string; priceCents: number; tagline: string; features: string[]; postsPerWeek: number | null }
-> = {
-  free: {
-    name: "Free",
-    priceCents: 0,
-    tagline: "Everything you need to find your people.",
-    postsPerWeek: 2,
-    features: [
-      "2 posts per week",
-      "Find Friends search",
-      "Join events and clubs",
-      "Unlimited chats",
-      "Create communities (basic)",
-    ],
-  },
-  plus: {
-    name: "Plus",
-    priceCents: 299,
-    tagline: "More posts and a profile that stands out.",
-    postsPerWeek: 5,
-    features: [
-      "5 posts per week",
-      "Profile cover image and accent colour",
-      "Pin a post to your profile",
-      "Longer bio (500 characters) and 20 interests",
-      "Plus badge",
-    ],
-  },
-  master: {
-    name: "Master",
-    priceCents: 799,
-    tagline: "Unlimited posting and reach.",
-    postsPerWeek: null,
-    features: [
-      "Unlimited posts",
-      "1 free post promotion every month",
-      "5% off every promotion",
-      "Everything in Plus",
-      "Master badge",
-    ],
-  },
-  club: {
-    name: "Club",
-    priceCents: 999,
-    tagline: "Run a verified club on TOGETHER.",
-    postsPerWeek: null,
-    features: [
-      "Publish and keep a verified club",
-      "Club management tools",
-      "Club events with registration",
-      "Member management",
-      "Club announcements in the feed",
-    ],
-  },
-};
-
-export const hasProfileExtras = (plan: Plan) => plan === "plus" || plan === "master";
-export const bioLimit = (plan: Plan) => (hasProfileExtras(plan) ? 500 : 160);
-export const interestLimit = (plan: Plan) => (hasProfileExtras(plan) ? 20 : 10);
-
-/** Promotion prices in cents, by number of days. */
-export const PROMOTION_PRICES: Record<1 | 3 | 7, number> = { 1: 199, 3: 499, 7: 999 };
-export const MASTER_PROMOTION_DISCOUNT = 5;
-
-export const formatEuro = (cents: number) =>
-  new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(cents / 100);
+// Plans, entitlements and prices: src/lib/plans.ts (FREE, TOGETHER PREMIUM, TOGETHER CLUB).
+export {
+  PLANS, PLAN_ORDER, MEMBER_PLANS, LEGACY_PLANS, PROMOTION_PRICES, planInfo, planName, entitlements, isPaidPlan, isLegacyPlan,
+  hasProfileExtras, bioLimit, interestLimit, postsPerWeek, formatEuro, formatMoney,
+} from "./plans";
+export type { Plan, PaidPlan, LegacyPlan, SubscriptionPlan, BillingInterval, Entitlements, PlanInfo, IntervalOffer, PlanOffer, PlanOffers } from "./plans";
 
 export const GOALS = [
   { id: "find_friends", label: "Find friends", description: "Meet people who share your interests" },
@@ -106,9 +41,24 @@ export const POST_TYPES = {
   football_team: { label: "Find a football team", description: "Players or a team to join" },
   event_participants: { label: "Find participants", description: "People to join an activity" },
   community_announcement: { label: "Community announcement", description: "For a community you moderate" },
+  community_post: { label: "Community post", description: "Share something with a community you've joined" },
   club_announcement: { label: "Club announcement", description: "For a club you manage" },
 } as const;
 export type PostType = keyof typeof POST_TYPES;
+
+/** What a question is about. Stored in posts.question_category. */
+export const QUESTION_CATEGORIES = {
+  technology: "Technology",
+  gaming: "Gaming",
+  education: "Education",
+  software: "Software",
+  lifestyle: "Lifestyle",
+  sports: "Sports",
+  communities: "Communities",
+  other: "Other",
+} as const;
+export type QuestionCategory = keyof typeof QUESTION_CATEGORIES;
+export const QUESTION_CATEGORY_KEYS = Object.keys(QUESTION_CATEGORIES) as [QuestionCategory, ...QuestionCategory[]];
 export const TEAM_POST_TYPES: PostType[] = ["teammates", "football_team", "event_participants"];
 
 /** Categories on /activities. Each id is an interest (posts.category_id); "other" covers the rest. */
@@ -197,6 +147,28 @@ export const AGE_POLICIES = {
   minors_only: { label: "Teens only (13–17)", description: "Only members aged 13 to 17." },
 } as const;
 export type AgePolicy = keyof typeof AGE_POLICIES;
+
+/** How a community meets. Online communities never have a place; offline needs verified members. */
+export const ACTIVITY_TYPES = {
+  online: { label: "Online", description: "Chats, posts and online events. No verification needed." },
+  offline: { label: "Offline", description: "Meets in person at public places. Organisers and attendees must be verified." },
+  hybrid: { label: "Hybrid", description: "Online, with some in-person meetups for verified members." },
+} as const;
+export type ActivityType = keyof typeof ACTIVITY_TYPES;
+
+/** Public places only: offline community events never take place at someone's home. */
+export const VENUE_KINDS = {
+  sports_facility: "Sports facility",
+  park: "Park or public outdoor area",
+  cafe: "Café or restaurant",
+  library: "Library",
+  community_centre: "Community centre",
+  gaming_venue: "Gaming venue",
+  school: "School or university",
+  club_venue: "Club venue",
+  other_public: "Other public place",
+} as const;
+export type VenueKind = keyof typeof VENUE_KINDS;
 
 export const PRIVACY_OPTIONS = {
   friend_requests_from: { everyone: "Everyone", friends_of_friends: "Friends of friends", nobody: "Nobody" },

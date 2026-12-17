@@ -1,13 +1,17 @@
 import type { NextRequest } from "next/server";
-import { stripe, handleStripeEvent, billingConfigured } from "@/server/billing";
+import { stripe, handleStripeEvent } from "@/server/billing";
 import { env } from "@/server/env";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 /**
- * Stripe → TOGETHER. The signature is checked against the raw body with
- * STRIPE_WEBHOOK_SECRET, so nobody else can fake a payment.
+ * Stripe → TOGETHER. The signature is checked against the raw (unparsed) body
+ * with STRIPE_WEBHOOK_SECRET, so nobody else can fake a payment. Repeated
+ * deliveries of one event are answered 200 and change nothing (stripe_events).
  */
 export async function POST(req: NextRequest) {
-  if (!billingConfigured() || !env.stripe.webhookSecret) {
+  if (!env.stripe.webhooksConfigured) {
     return Response.json({ error: "Stripe webhooks are not configured on this server." }, { status: 503 });
   }
   const signature = req.headers.get("stripe-signature");
@@ -17,7 +21,7 @@ export async function POST(req: NextRequest) {
   try {
     event = stripe().webhooks.constructEvent(raw, signature, env.stripe.webhookSecret);
   } catch (e) {
-    console.warn("[stripe] webhook signature check failed:", (e as Error).message);
+    console.warn("[stripe] webhook rejected: signature check failed:", (e as Error).message);
     return Response.json({ error: "Invalid signature." }, { status: 400 });
   }
   try {

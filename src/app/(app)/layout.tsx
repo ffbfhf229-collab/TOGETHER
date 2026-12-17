@@ -5,6 +5,8 @@ import { getSessionUser } from "@/server/auth";
 import { toMe } from "@/server/me";
 import { Providers, MeProvider } from "@/components/providers";
 import { AppShell } from "@/components/shell";
+import { PlatformNotice } from "@/components/platform-notice";
+import { platformState } from "@/server/platform";
 
 /** Member areas are private: never indexed by search engines. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -20,10 +22,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect(await signInPath());
   if (user.status === "banned") redirect("/login?banned=1");
   if (!user.onboarded) redirect("/onboarding");
+  const platform = await platformState();
   return (
     <Providers>
       <MeProvider initial={toMe(user)}>
-        <AppShell>{children}</AppShell>
+        <AppShell notice={<PlatformNotice maintenance={platform.maintenance} announcements={platform.announcements} />}>{children}</AppShell>
       </MeProvider>
     </Providers>
   );

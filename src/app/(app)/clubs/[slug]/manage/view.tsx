@@ -80,9 +80,9 @@ function StatusCard({ d, reload }: { d: Detail; reload: () => void }) {
     }
   };
   return (
-    <Card id="verification" className="scroll-mt-24 p-5">
+    <Card id="verification" className="scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Status</h2>
+        <h2 className="text-title-3 font-bold">Status</h2>
         <ClubStatusBadge status={c.status} />
       </div>
       <ol className="mt-4 space-y-2.5">
@@ -102,7 +102,7 @@ function StatusCard({ d, reload }: { d: Detail; reload: () => void }) {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent-soft p-4">
           <div>
             <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-accent" /> Publish your club</p>
-            <p className="text-caption text-fg-2">Club plan · {formatEuro(PLANS.club.priceCents)} per month · cancel anytime</p>
+            <p className="text-caption text-fg-2">{PLANS.club.name} · from {formatEuro(PLANS.club.monthlyCents ?? 0)} per month · cancel anytime</p>
           </div>
           <Button loading={busy} onClick={activate} disabled={!me.emailVerified}><CreditCard className="size-4" /> Activate Club plan</Button>
         </div>
@@ -242,7 +242,7 @@ function EditCard({ d, reload }: { d: Detail; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const addressChanged = d.isOwner && f.venueAddress.trim() !== (c.venueAddress ?? "") && f.venueAddress.trim().length > 0;
   return (
-    <Card className="space-y-4 p-5">
+    <Card className="space-y-4">
       <SectionTitle>Club details</SectionTitle>
       <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
         <ImageDrop purpose="club_logo" url={logo ? logo.url : c.logoUrl} onUploaded={(m) => setLogo({ id: m.id, url: m.url })} onClear={() => setLogo({ id: null, url: null })} aspect="aspect-square" label="Logo" />
@@ -273,7 +273,7 @@ function EditCard({ d, reload }: { d: Detail; reload: () => void }) {
               type="button"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={cn("rounded-2xl border p-3.5 text-left transition", mode === m ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}
+              className={cn("rounded-field p-3.5 text-left transition-[background-color,box-shadow]", mode === m ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent)]" : "bg-surface-2 hover:bg-surface-3")}
             >
               <span className="block font-semibold">{m === "open" ? "Open" : "With approval"}</span>
               <span className="mt-0.5 block text-caption text-fg-2">{m === "open" ? "People join right away." : "You approve each membership request."}</span>
@@ -386,7 +386,7 @@ function RequestsCard({ slug, mode, reload }: { slug: string; mode: ClubDetail["
     }
   };
   return (
-    <Card id="requests" className="scroll-mt-24 p-5">
+    <Card id="requests" className="scroll-mt-24">
       <SectionTitle>Membership requests · {requests.length}</SectionTitle>
       {isLoading ? <Skeleton className="h-20" /> : !requests.length ? (
         <p className="text-callout text-fg-2">No open requests. New requests show up here, and you get a notification.</p>
@@ -449,7 +449,7 @@ function PhotosCard({ slug }: { slug: string }) {
     }
   };
   return (
-    <Card id="photos" className="scroll-mt-24 space-y-4 p-5">
+    <Card id="photos" className="scroll-mt-24 space-y-4">
       <SectionTitle>Photo gallery · {items.length}/{max}</SectionTitle>
       <p className="text-callout text-fg-2">Photos appear on your club page. Only add photos you have the right to share, and ask people before showing them, especially children.</p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -502,7 +502,7 @@ function MembersCard({ slug, isOwner }: { slug: string; isOwner: boolean }) {
     }
   };
   return (
-    <Card className="p-5">
+    <Card>
       <SectionTitle>Members · {data?.items.length ?? 0}</SectionTitle>
       {isLoading ? <Skeleton className="h-24" /> : !data?.items.length ? <p className="text-callout text-fg-2">No members yet.</p> : (
         <ul className="divide-y divide-line">

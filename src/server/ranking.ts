@@ -1,7 +1,8 @@
 import "server-only";
 import type { Tx } from "./db";
 import { kindFilter, visiblePostFilter, selectPosts, type Viewer } from "./posts";
-import type { FeedKind } from "@/lib/constants";
+import { TEAM_POST_TYPES, type FeedKind } from "@/lib/constants";
+import { GAMING_INTERESTS, normalizeFeedPrefs, type FeedShowKey } from "@/lib/feed-prefs";
 import type { Post, RecommendationReason } from "@/lib/types";
 
 /**
@@ -17,7 +18,9 @@ import type { Post, RecommendationReason } from "@/lib/types";
  *      language · real engagement (likes, comments, saves, shares) · paid
  *      promotion · "more like this" on a creator or topic — minus posts
  *      you've already seen and "not interested" feedback. Topics you hid
- *      are never recommended.
+ *      are never recommended. Feed preferences (Settings, Feed) add the
+ *      member's own languages and favourite games, and leave out the kinds
+ *      of posts they switched off.
  * 3. Diversity: the 2nd, 3rd… post of the same creator or category is damped,
  *    so one author or topic can't fill the feed.
  * 4. Each post carries the strongest reason it was recommended.
@@ -34,6 +37,8 @@ export const WEIGHTS = {
   sameCity: 2,
   sameCountry: 0.6,
   sharedLanguage: 1.2,
+  feedLanguage: 1.5,
+  favouriteGame: 2.5,
   friend: 3,
   following: 2.2,
   clubMember: 2.5,
@@ -56,7 +61,7 @@ const FRESH_HOURS = 72;
 
 type Ranked = { id: string; reason: RecommendationReason["kind"]; detail: string | null; score: number };
 
-export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limit: number; before: Date; kind?: FeedKind }): Promise<Ranked[]> {
+export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limit: number; before: Date; kind?: FeedKind; relaxed?: boolean }): Promise<Ranked[]> {
   const [me] = await tx<{ city: string | null; country_code: string | null; languages: string[]; interests: string[]; interest_names: string[] }[]>`
     select pr.city, pr.country_code, pr.languages,
            coalesce(array_agg(ui.interest_id) filter (where ui.interest_id is not null), '{}') as interests,
@@ -66,10 +71,16 @@ export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limi
       left join public.interests i on i.id = ui.interest_id
      where pr.user_id = ${v.id}
      group by pr.user_id`;
+  const [pref] = await tx<{ feed: unknown }[]>`select feed from public.user_preferences where user_id = ${v.id}`;
+  const feed = normalizeFeedPrefs(pref?.feed);
   const W = WEIGHTS;
   const city = me?.city ?? null;
   const country = me?.country_code ?? null;
   const video = kindFilter(tx, opts.kind);
+  const games = feed.games.map((g) => g.toLowerCase());
+  const gamePatterns = games.map((g) => `%${g.replace(/[\\%_]/g, "\\$&")}%`);
+  const muted = opts.relaxed ? tx`` : feedExclusions(tx, opts.kind, feed.show);
+  const window = opts.relaxed ? tx`` : tx`and p.created_at > now() - interval '90 days'`;
 
   return tx<Ranked[]>`
     with signals as (
@@ -82,6 +93,9 @@ export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limi
               and p.author_is_minor = ${v.isMinor}::boolean) as s_city,
              (p.country_code is not null and p.country_code = ${country}::text) as s_country,
              (pr.languages && ${me?.languages ?? []}::text[]) as s_language,
+             (cardinality(${feed.languages}::text[]) > 0 and pr.languages && ${feed.languages}::text[]) as s_feed_language,
+             (cardinality(${games}::text[]) > 0
+              and (lower(coalesce(p.title, '') || ' ' || coalesce(p.body, '')) like any(${gamePatterns}::text[]) or p.tags && ${games}::text[])) as s_game,
              exists (select 1 from public.friendships f where f.user_a = least(p.author_id, ${v.id}::uuid) and f.user_b = greatest(p.author_id, ${v.id}::uuid)) as s_friend,
              exists (select 1 from public.follows fo where fo.follower_id = ${v.id} and fo.followee_id = p.author_id) as s_following,
              (p.club_id is not null and exists (select 1 from public.club_members x where x.club_id = p.club_id and x.user_id = ${v.id} and x.status = 'active')) as s_club,
@@ -111,11 +125,12 @@ export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limi
          and p.author_id <> ${v.id}
          and p.status = 'active'
          and p.created_at <= ${opts.before}
-         and p.created_at > now() - interval '90 days'
+         ${window}
          and not exists (select 1 from public.hidden_posts h where h.user_id = ${v.id} and h.post_id = p.id)
          and not exists (select 1 from public.feed_feedback lf where lf.user_id = ${v.id} and lf.kind = 'less_from_author' and lf.author_id = p.author_id)
          and not exists (select 1 from public.feed_feedback hc where hc.user_id = ${v.id} and hc.kind = 'hide_category' and hc.category_id = p.category_id)
          ${video}
+         ${muted}
     ),
     scored as (
       select s.*,
@@ -125,6 +140,8 @@ export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limi
              + case when s_tag then ${W.tagMatch}::float8 else 0 end
              + case when s_city then ${W.sameCity}::float8 when s_country then ${W.sameCountry}::float8 else 0 end
              + case when s_language then ${W.sharedLanguage}::float8 else 0 end
+             + case when s_feed_language then ${W.feedLanguage}::float8 else 0 end
+             + case when s_game then ${W.favouriteGame}::float8 else 0 end
              + case when s_friend then ${W.friend}::float8 when s_following then ${W.following}::float8 else 0 end
              + case when s_club then ${W.clubMember}::float8 else 0 end
              + case when s_community then ${W.communityMember}::float8 else 0 end
@@ -156,7 +173,7 @@ export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limi
              when d.s_community then 'community'
              when d.s_following then 'following'
              when d.s_more_category > 0 or d.s_more_creator > 0 then 'similar'
-             when d.s_interest or d.s_affinity >= 3 then 'interest'
+             when d.s_interest or d.s_affinity >= 3 or d.s_game then 'interest'
              when d.s_creator > 0 then 'creator'
              when d.s_city then 'nearby'
              when d.s_engagement >= 8 then 'popular'
@@ -171,7 +188,11 @@ export async function rankForYou(tx: Tx, v: Viewer, opts: { offset: number; limi
 
 /** Ranked posts with their recommendation reasons attached. */
 export async function forYouFeed(tx: Tx, v: Viewer, opts: { offset: number; limit: number; before: Date; kind?: FeedKind }): Promise<Post[]> {
-  const ranked = await rankForYou(tx, v, opts);
+  let ranked = await rankForYou(tx, v, opts);
+  // Never an empty For you: when the last 90 days and the member's feed
+  // preferences leave nothing, show older posts and every kind rather than a
+  // blank page. Hidden posts, muted creators and hidden topics stay out.
+  if (!ranked.length && opts.offset === 0) ranked = await rankForYou(tx, v, { ...opts, relaxed: true });
   if (!ranked.length) return [];
   const ids = ranked.map((r) => r.id);
   const posts = await selectPosts(tx, v, { where: tx`p.id = any(${ids}::uuid[])`, limit: ids.length });
@@ -241,4 +262,23 @@ export async function trendingFeed(tx: Tx, v: Viewer, opts: FeedOpts): Promise<P
     offset: opts.offset,
   });
   return posts.map((p) => ({ ...p, recommendation: { kind: "popular" as const, detail: null } }));
+}
+
+/**
+ * The kinds of posts a member switched off in Settings → Feed. Only on the
+ * mixed feed: picking the Videos or Questions tab still shows those.
+ */
+function feedExclusions(tx: Tx, kind: FeedKind | undefined, show: Record<FeedShowKey, boolean>) {
+  if (kind && kind !== "all") return tx``;
+  const hasVideo = tx`exists (select 1 from public.post_media fpm join public.media fmd on fmd.id = fpm.media_id where fpm.post_id = p.id and fmd.kind = 'video')`;
+  const parts = [
+    !show.videos && tx`and not ${hasVideo}`,
+    !show.posts && tx`and not (p.type in ('text', 'photo') and not ${hasVideo})`,
+    !show.questions && tx`and p.type <> 'question'`,
+    !show.teammates && tx`and p.type <> all(${TEAM_POST_TYPES}::text[])`,
+    !show.communities && tx`and p.club_id is null and p.community_id is null and p.type not in ('club_announcement', 'community_announcement')`,
+    !show.friendship && tx`and not (pr.goals @> array['find_friends']::text[] and p.type in ('text', 'photo', 'video'))`,
+    !show.gaming && tx`and coalesce(p.category_id, '') <> all(${GAMING_INTERESTS}::text[])`,
+  ].filter((x) => x !== false);
+  return parts.reduce((all, part) => tx`${all} ${part}`, tx``);
 }

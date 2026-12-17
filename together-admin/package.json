@@ -1,0 +1,20 @@
+{
+  "name": "together-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TOGETHER ADMIN: the owner's private control centre. A separate Next.js app that uses the dependencies installed in ../ (04_APP).",
+  "scripts": {
+    "dev": "node ../node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 3100",
+    "build": "node ../node_modules/next/dist/bin/next build",
+    "start": "node scripts/start.mjs",
+    "setup": "node scripts/setup-dev.mjs",
+    "owner": "node scripts/owner.mjs",
+    "typecheck": "node ../node_modules/typescript/bin/tsc --noEmit -p .",
+    "test": "node tests/admin.test.mjs",
+    "test:ui": "node ../node_modules/@playwright/test/cli.js test -c playwright.config.mjs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

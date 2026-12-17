@@ -4,7 +4,9 @@ import { issueToken } from "./accounts";
 import { sendMail } from "./mail";
 import { env } from "./env";
 import { sha256 } from "./crypto";
-import { badRequest } from "./errors";
+import { badRequest, forbidden, unauthorized } from "./errors";
+import { firebaseEnabled } from './firebase';
+import type { SessionUser } from './auth';
 import { notify, audit } from "./notify";
 import { publish } from "./realtime";
 import { ageOn } from "@/lib/validation";
@@ -65,7 +67,14 @@ export async function sendGuardianEmail(guardianEmail: string, nickname: string,
 }
 
 /** Details the consent page shows before the parent decides (does not use up the link). */
-export async function peekConsent(token: string) {
+function requireGuardianIdentity(user: SessionUser | null | undefined, childId: string, email: string) {
+  if (!firebaseEnabled()) return;
+  if (!user) throw unauthorized('Sign in with the parent or guardian account to review this request.');
+  if (!user.emailVerified || user.age < 18 || user.id === childId || user.email.toLowerCase() !== email.toLowerCase()) {
+    throw forbidden('Only the named parent or guardian can decide. Sign in with their verified adult account.');
+  }
+}
+export async function peekConsent(token: string, guardian?: SessionUser | null) {
   return asSystem(async (tx) => {
     const [row] = await tx<{ user_id: string; nickname: string; birth_date: string; consent_age: number; policy_version: string; guardian_email: string }[]>`
       select t.user_id, p.nickname, to_char(u.birth_date, 'YYYY-MM-DD') as birth_date, pc.consent_age, pc.policy_version, pc.guardian_email
@@ -75,18 +84,22 @@ export async function peekConsent(token: string) {
         join lateral (select * from public.parental_consents c where c.user_id = t.user_id and c.status = 'pending' order by c.requested_at desc limit 1) pc on true
        where t.token_hash = ${sha256(token)} and t.kind = 'guardian_consent' and t.used_at is null and t.expires_at > now()`;
     if (!row) return null;
+    requireGuardianIdentity(guardian, row.user_id, row.guardian_email);
     return { nickname: row.nickname, age: ageOn(row.birth_date), consentAge: row.consent_age, policyVersion: row.policy_version };
   });
 }
 
 /** Records the parent's decision. The link works once. */
-export async function decideConsent(token: string, decision: "grant" | "decline", meta: { ipHash: string; userAgent: string | null }) {
+export async function decideConsent(token: string, decision: "grant" | "decline", meta: { ipHash: string; userAgent: string | null; guardian?: SessionUser | null }) {
   const result = await asSystem(async (tx) => {
     const [t] = await tx<{ user_id: string }[]>`
       update public.auth_tokens set used_at = now()
        where token_hash = ${sha256(token)} and kind = 'guardian_consent' and used_at is null and expires_at > now()
        returning user_id`;
     if (!t) throw badRequest("This consent link is invalid, was already used or has expired. Your child can send a new one from their account.");
+    const [pending] = await tx<{ guardian_email: string }[]>`select guardian_email from public.parental_consents where user_id = ${t.user_id} and status = 'pending' order by requested_at desc limit 1 for update`;
+    if (!pending) throw badRequest('There is no open consent request for this account.');
+    requireGuardianIdentity(meta.guardian, t.user_id, pending.guardian_email);
     const [c] = await tx<{ id: string }[]>`
       update public.parental_consents
          set status = ${decision === "grant" ? "granted" : "declined"}, decided_at = now(),

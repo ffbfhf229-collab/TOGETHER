@@ -1,28 +1,34 @@
 import { cn } from "@/lib/cn";
+import { BACK_PATH, FRONT_PATH, MARK_VIEWBOX } from "@/lib/brand-mark.mjs";
 
-/** The TOGETHER mark: an open ring and the "you" dot joining it. */
+/** The ring on its own. Colours follow the theme, so it stays readable on any surface. */
 export function LogoMark({ className, mono }: { className?: string; mono?: boolean }) {
   return (
-    <svg viewBox="-4 -4 128 128" className={cn("size-8", className)} aria-hidden>
-      <defs>
-        <linearGradient id="tg-dot" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7DB8FF" />
-          <stop offset="1" stopColor="#2F7BFF" />
-        </linearGradient>
-      </defs>
-      <path d="M 97.855 56.688 A 38 38 0 1 1 63.312 22.145" fill="none" stroke="currentColor" strokeWidth="15" strokeLinecap="round" />
-      <circle cx="86.87" cy="33.13" r="12.5" fill={mono ? "currentColor" : "url(#tg-dot)"} />
+    <svg viewBox={MARK_VIEWBOX} className={cn("size-8", className)} aria-hidden>
+      <path d={BACK_PATH} fill={mono ? "currentColor" : "var(--mark-back)"} />
+      <path d={FRONT_PATH} fill={mono ? "currentColor" : "var(--mark-front)"} />
+    </svg>
+  );
+}
+
+/** The app icon as people know it from their home screen. */
+export function LogoTile({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 1024 1024" className={cn("size-12", className)} aria-hidden>
+      <rect width="1024" height="1024" rx="232" fill="#5a14fb" />
+      <path d={BACK_PATH} fill="#dac1fc" />
+      <path d={FRONT_PATH} fill="#ffffff" />
     </svg>
   );
 }
 
 export function Logo({ className, size = "md" }: { className?: string; size?: "sm" | "md" | "lg" }) {
-  const mark = size === "lg" ? "size-10" : size === "sm" ? "size-6" : "size-8";
-  const text = size === "lg" ? "text-2xl" : size === "sm" ? "text-base" : "text-xl";
+  const mark = size === "lg" ? "size-10" : size === "sm" ? "size-6" : "size-7";
+  const text = size === "lg" ? "text-2xl" : size === "sm" ? "text-base" : "text-lg";
   return (
-    <span className={cn("inline-flex items-center gap-2.5 text-fg", className)}>
+    <span className={cn("inline-flex items-center gap-2 text-fg", className)}>
       <LogoMark className={mark} />
-      <span className={cn("font-display font-extrabold tracking-[-0.04em]", text)}>TOGETHER</span>
+      <span className={cn("font-display font-extrabold tracking-[-0.035em]", text)}>TOGETHER</span>
     </span>
   );
 }

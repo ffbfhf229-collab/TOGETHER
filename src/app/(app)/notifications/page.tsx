@@ -3,14 +3,16 @@
 import Link from "next/link";
 import useSWRInfinite from "swr/infinite";
 import {
-  AtSign, BadgeCheck, Bell, BellRing, CalendarDays, CalendarX2, CheckCheck, CreditCard, Flag, Hash, Heart, MessageCircle, Rocket, ShieldAlert, ShieldCheck, Sparkles, UserCheck, UserPlus, Users, MapPin, Globe2, PhoneMissed, Megaphone, LifeBuoy,
+  AtSign, BadgeCheck, Bell, BellRing, CalendarDays, CalendarX2, CheckCheck, CreditCard, Flag, Hash, Heart, MessageCircle, Rocket, ShieldAlert, ShieldCheck, Sparkles, UserCheck, UserPlus, Users, MapPin, Globe2, PhoneMissed, Megaphone, LifeBuoy, Lightbulb,
 } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
 import { Avatar, Button, Empty, ErrorState, Skeleton } from "@/components/ui/core";
+import { CoinIcon } from "@/components/coin";
 import { useBadges } from "@/components/providers";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/cn";
+import { FEEDBACK_STATUSES, type FeedbackStatus } from "@/lib/feedback";
 import { dateTime, timeAgo } from "@/lib/format";
 import type { NotificationItem } from "@/lib/types";
 
@@ -72,6 +74,12 @@ function describe(n: NotificationItem): { icon: React.ReactNode; text: React.Rea
       return { icon: <MapPin />, text: <>The venue for {title} was {String(d.status)}{d.reason ? `: ${String(d.reason)}` : ""}</>, href: `/events/${n.entityId}`, tone: d.status === "approved" ? "success" : "danger" };
     case "content_removed": return { icon: <Flag />, text: <>Your {String(d.kind ?? "content")}{d.title ? <> &ldquo;{String(d.title)}&rdquo;</> : null} was removed for breaking our guidelines{d.reason ? `: ${String(d.reason)}` : ""}</>, href: "/legal/guidelines", tone: "danger" };
     case "account_status":
+      if (typeof d.kind === "string" && d.kind.startsWith("verification_")) {
+        const why = d.reason ? `: ${String(d.reason)}` : "";
+        if (d.kind === "verification_approved") return { icon: <ShieldCheck />, text: <>You&apos;re approved for offline activities and events</>, href: "/safety", tone: "success" };
+        if (d.kind === "verification_retry") return { icon: <ShieldAlert />, text: <>Please verify your identity again{why}</>, href: "/safety", tone: undefined };
+        return { icon: <ShieldAlert />, text: <>{d.kind === "verification_revoked" ? "Your approval for offline activities was revoked" : "Your verification wasn't approved"}{why}</>, href: "/safety", tone: "danger" };
+      }
       return d.status === "active"
         ? { icon: <ShieldCheck />, text: <>Your account is active again</>, href: null, tone: "success" }
         : { icon: <ShieldAlert />, text: <>Your account was suspended{d.days ? ` for ${d.days} days` : ""}{d.reason ? `: ${String(d.reason)}` : ""}</>, href: "/legal/guidelines", tone: "danger" };
@@ -82,6 +90,20 @@ function describe(n: NotificationItem): { icon: React.ReactNode; text: React.Rea
         : { icon: <ShieldAlert />, text: <>Your parent or guardian declined. Your account stays locked; you can ask them again from the banner at the top.</>, href: null, tone: "danger" };
     case "payment_failed": return { icon: <CreditCard />, text: <>A payment for your {String(d.plan ?? "")} plan failed. Please update your payment method.</>, href: "/settings?tab=subscription", tone: "danger" };
     case "promotion": return { icon: <Rocket />, text: <>Your post is promoted for {String(d.days)} {Number(d.days) === 1 ? "day" : "days"}</>, href: `/post/${n.entityId}`, tone: "success" };
+    case "coins_reward": {
+      const n = `${Number(d.coins).toLocaleString("en")} Coins`;
+      const note = d.note ? <>: “{String(d.note)}”</> : null;
+      if (d.source === "team") return { icon: <CoinIcon />, text: <>The TOGETHER team added {n}{note}</>, href: "/shop?tab=coins", tone: "success" };
+      if (d.source === "refund") return { icon: <CoinIcon />, text: <>Your purchase of {String(d.item ?? "an item")} was refunded. {n} are back</>, href: "/shop?tab=coins", tone: "success" };
+      return { icon: <CoinIcon />, text: <>{n} arrived with your {String(d.plan ?? "").toUpperCase()} plan</>, href: "/shop?tab=coins", tone: "success" };
+    }
+    case "coins_reversed":
+      if (d.source === "team") return { icon: <CoinIcon />, text: <>The TOGETHER team removed {Number(d.coins).toLocaleString("en")} Coins{d.note ? <>: “{String(d.note)}”</> : null}</>, href: "/shop?tab=coins" };
+      return { icon: <CoinIcon />, text: <>A payment was refunded, so {Number(d.coins).toLocaleString("en")} Coins went back with it</>, href: "/shop?tab=coins" };
+    case "feedback_update": {
+      const status = FEEDBACK_STATUSES[d.status as FeedbackStatus]?.label.toLowerCase();
+      return { icon: <Lightbulb />, text: d.reply ? <>The team answered your feedback{d.title ? <> {title}</> : null}</> : <>Your feedback{d.title ? <> {title}</> : null} is now {status ?? "updated"}</>, href: "/feedback", tone: "accent" };
+    }
     case "report_update": return { icon: <Flag />, text: d.outcome === "action_taken" ? <>Thanks for your report. We took action.</> : <>We reviewed your report and found no violation.</>, href: null };
     default: return { icon: <Bell />, text: <>New activity</>, href: null };
   }
@@ -130,10 +152,10 @@ export default function NotificationsPage() {
   };
   return (
     <>
-      <PageHeader title="Notifications" subtitle={badges.notifications > 0 ? `${badges.notifications} unread` : undefined} actions={badges.notifications > 0 ? <Button size="sm" variant="ghost" onClick={markAll}><CheckCheck className="size-4" /> Mark all read</Button> : undefined} />
+      <PageHeader width="sm" title="Notifications" subtitle={badges.notifications > 0 ? `${badges.notifications} unread` : undefined} actions={badges.notifications > 0 ? <Button size="sm" variant="ghost" onClick={markAll}><CheckCheck className="size-4" /> Mark all read</Button> : undefined} />
       <PageBody width="sm">
         {isLoading ? (
-          <div role="status" aria-label="Loading notifications" className="surface divide-y divide-line overflow-hidden rounded-[var(--radius-card)]">
+          <div role="status" aria-label="Loading notifications" className="frame divide-y divide-line overflow-hidden">
             {[0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3.5">
                 <Skeleton className="size-11 shrink-0 rounded-full" />
@@ -149,8 +171,8 @@ export default function NotificationsPage() {
           <div className="space-y-6">
             {groupByDay(items).map((g, gi) => (
               <section key={g.label} aria-labelledby={`notif-day-${gi}`}>
-                <h2 id={`notif-day-${gi}`} className="text-overline-label mb-2 px-1">{g.label}</h2>
-                <div className="surface divide-y divide-line overflow-hidden rounded-[var(--radius-card)]">
+                <h2 id={`notif-day-${gi}`} className="section-label mb-2 px-1">{g.label}</h2>
+                <div className="notification-list surface divide-y divide-line overflow-hidden rounded-[var(--radius-card)]">
                   {g.items.map((n) => {
                     const d = describe(n);
                     const body = (
@@ -172,7 +194,7 @@ export default function NotificationsPage() {
                         {!n.readAt && <span className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_var(--accent-soft)]"><span className="sr-only">Unread</span></span>}
                       </>
                     );
-                    const cls = cn("flex items-center gap-3 px-4 py-3.5 transition-colors duration-150", !n.readAt && "bg-[color-mix(in_srgb,var(--accent)_6%,transparent)]", d.href && "hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]");
+                    const cls = cn("reveal flex items-center gap-3 px-4 py-4 transition-colors duration-150", !n.readAt && "bg-[color-mix(in_srgb,var(--accent)_6%,transparent)]", d.href && "hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]");
                     return d.href ? (
                       <Link key={n.id} href={d.href} className={cls} onClick={() => open(n)}>{body}</Link>
                     ) : (

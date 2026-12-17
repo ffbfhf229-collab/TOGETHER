@@ -6,15 +6,15 @@ import { ErrorState, SectionTitle, Skeleton } from "@/components/ui/core";
 import { formatEuro } from "@/lib/constants";
 
 type Stats = {
-  users: { total: number; new_7d: number; active_1d: number; active_30d: number; minors: number; suspended: number; banned: number; plus: number; master: number };
+  users: { total: number; new_7d: number; active_1d: number; active_30d: number; minors: number; suspended: number; banned: number; premium: number; legacy: number };
   posts: { total: number; new_7d: number; removed: number; promoted: number };
   reports: { open: number; reviewing: number; urgent: number };
   clubs: { verified: number; queue: number; active: number };
   communities: number;
   support: number;
   events: { upcoming: number; venue_queue: number };
-  money: { revenue_30d: number; failed_30d: number };
-  subscriptions: { club: number; past_due: number };
+  money: { revenue_30d: number; failed_30d: number } | null;
+  subscriptions: { club: number; premium: number; past_due: number };
   series: { signups: { day: string; n: number }[]; posts: { day: string; n: number }[] };
 };
 
@@ -31,7 +31,7 @@ export default function AdminOverview() {
               <StatTile label="Problem reports" value={data.support} href="/admin/support" tone={data.support ? "warning" : undefined} />
               <StatTile label="Clubs to verify" value={data.clubs.queue} href="/admin/clubs" tone={data.clubs.queue ? "warning" : undefined} />
               <StatTile label="Venues to approve" value={data.events.venue_queue} href="/admin/events" tone={data.events.venue_queue ? "warning" : undefined} />
-              <StatTile label="Payments past due" value={data.subscriptions.past_due} hint={`${data.money.failed_30d} failed payments (30 days)`} />
+              <StatTile label="Payments past due" value={data.subscriptions.past_due} hint={data.money ? `${data.money.failed_30d} failed payments (30 days)` : undefined} />
             </div>
           </section>
           <section className="grid gap-4 lg:grid-cols-2">
@@ -59,10 +59,9 @@ export default function AdminOverview() {
           <section>
             <SectionTitle>Revenue</SectionTitle>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatTile label="Revenue (30 days)" value={formatEuro(data.money.revenue_30d)} />
-              <StatTile label="Plus" value={data.users.plus} />
-              <StatTile label="Master" value={data.users.master} />
-              <StatTile label="Club plans" value={data.subscriptions.club} />
+              {data.money && <StatTile label="Revenue, net of refunds (30 days)" value={formatEuro(data.money.revenue_30d)} href="/admin/subscriptions" />}
+              <StatTile label="TOGETHER PREMIUM" value={data.users.premium} hint={data.users.legacy ? `+ ${data.users.legacy} on earlier Plus/Master` : undefined} />
+              <StatTile label="TOGETHER CLUB" value={data.subscriptions.club} />
             </div>
             <p className="mt-2 text-micro text-fg-3">Promoted posts running now: {data.posts.promoted}</p>
           </section>

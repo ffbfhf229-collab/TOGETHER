@@ -5,19 +5,24 @@ import Link from "next/link";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import {
-  Bookmark, CalendarDays, Check, Flag, Globe2, Languages, Lock, MapPin, MessageCircle, MoreHorizontal, Pencil, Settings, Share2, ShieldBan, ShieldCheck, UserMinus, UserPlus, UserRoundX, Users, X, LayoutGrid, Trophy, Pin,
+  Bookmark, CalendarDays, Check, Crown, Target, Flag, Globe2, Languages, Lock, MapPin, MessageCircle, MoreHorizontal, Pencil, Settings, Share2, ShieldBan, ShieldCheck, Shirt, UserMinus, UserPlus, UserRoundX, Users, X, LayoutGrid, Pin,
 } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell";
-import { Avatar, Badge, Button, ButtonLink, Card, Empty, ErrorState, InterestPill, PlanBadge, Skeleton, StaffBadge, Tabs } from "@/components/ui/core";
+import { Avatar, Badge, Button, ButtonLink, Empty, ErrorState, InterestPill, PlanBadge, Skeleton, StaffBadge, Tabs } from "@/components/ui/core";
 import { Confirm, Menu, Modal } from "@/components/ui/overlay";
+import { BackgroundArt, EffectArt, Nameplate, toneOf } from "@/components/cosmetics/art";
+import { CoverArt, DressedAvatar } from "@/components/cosmetics/stage";
 import { PostCard } from "@/components/post/post-card";
 import { ReportDialog, type ReportTarget } from "@/components/report";
 import { useToast } from "@/components/ui/toast";
 import { useStartChat } from "@/components/use-start-chat";
+import { cn } from "@/lib/cn";
 import { api, ApiError } from "@/lib/client";
 import { getCountry, languageName } from "@/lib/geo";
-import { compact, hueOf, tonalCover } from "@/lib/format";
-import { GOALS, PRIVACY_OPTIONS } from "@/lib/constants";
+import { compact, plural } from "@/lib/format";
+import { GOALS, PRIVACY_OPTIONS, planName, type Plan } from "@/lib/constants";
+import { Coins } from "@/components/coin";
+import { useBadges } from "@/components/providers";
 import { ClubCard, EventCard } from "@/components/groups";
 import type { ClubSummary, EventItem, Post, Profile, UserMini } from "@/lib/types";
 
@@ -30,13 +35,13 @@ export function ProfileView({ nickname }: { nickname: string }) {
       <>
         <PageHeader title={nickname} back />
         <PageBody>
-          <div role="status" aria-label="Loading profile" className="surface overflow-hidden rounded-[var(--radius-panel)]">
-            <Skeleton className="h-36 rounded-none sm:h-48" />
-            <div className="px-5 pb-5 sm:px-6">
-              <Skeleton className="-mt-12 size-[104px] rounded-full ring-4 ring-surface sm:-mt-14" />
-              <Skeleton className="mt-4 h-7 w-48" />
-              <Skeleton className="mt-2 h-4 w-64" />
-              <Skeleton className="mt-5 h-16 w-full rounded-[14px]" />
+          <div role="status" aria-label="Loading profile" className="overflow-hidden bg-surface max-sm:-mx-4 sm:rounded-card">
+            <Skeleton className="h-40 rounded-none sm:h-60" />
+            <div className="px-4 pb-8 sm:px-8">
+              <Skeleton className="-mt-14 size-[120px] rounded-full ring-4 ring-surface sm:-mt-16" />
+              <Skeleton className="mt-7 h-9 w-56" />
+              <Skeleton className="mt-3 h-4 w-72 max-w-full" />
+              <Skeleton className="mt-5 h-5 w-64 max-w-full" />
             </div>
           </div>
         </PageBody>
@@ -70,7 +75,6 @@ function ProfileBody({ profile: p, reload }: { profile: Profile; reload: () => v
   const [busy, setBusy] = useState<string | null>(null);
   const { start, busy: chatBusy } = useStartChat();
   const country = getCountry(p.countryCode);
-  const hue = hueOf(p.nickname);
 
   const run = async (key: string, fn: () => Promise<unknown>, msg?: string) => {
     setBusy(key);
@@ -121,50 +125,38 @@ function ProfileBody({ profile: p, reload }: { profile: Profile; reload: () => v
 
   return (
     <>
-      <PageHeader title={p.nickname} subtitle={`${compact(p.counts.posts)} posts`} back={!rel.isMe} bell={rel.isMe} actions={rel.isMe ? <ButtonLink href="/settings" variant="ghost" size="icon" aria-label="Settings"><Settings className="size-5" /></ButtonLink> : undefined} />
+      <PageHeader title={p.nickname} lead subtitle={plural(p.counts.posts, "post")} back={!rel.isMe} bell={rel.isMe} actions={rel.isMe ? <ButtonLink href="/settings" variant="ghost" size="icon" aria-label="Settings"><Settings className="size-5" /></ButtonLink> : undefined} />
       <PageBody>
-        <Card className="overflow-hidden rounded-[var(--radius-panel)]">
-          <div
-            className="relative h-36 sm:h-48"
-            style={{
-              background: p.coverUrl
-                ? undefined
-                : p.accent
-                  ? `radial-gradient(120% 140% at 85% 0%, color-mix(in srgb, ${p.accent} 70%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, ${p.accent} 45%, #0b0d12), #0b0d12)`
-                  : tonalCover(hue),
-            }}
-          >
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[color-mix(in_srgb,var(--surface)_55%,transparent)] to-transparent" />
-            {p.coverUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.coverUrl} alt="" className="size-full object-cover" />
-            )}
-          </div>
-          <div className="px-5 pb-5 sm:px-6">
-            <div className="-mt-12 flex flex-wrap items-end gap-3 sm:-mt-14">
+        <section aria-label="Profile" className={cn("relative isolate overflow-hidden bg-surface max-sm:-mx-4 sm:rounded-[30px] sm:border sm:border-[var(--card-edge)] sm:shadow-[inset_0_1px_0_var(--card-hi),var(--shadow-float)] lg:mt-8", toneOf(p.equipped.background))}>
+          {p.equipped.background && <BackgroundArt item={p.equipped.background} className="-z-10" />}
+          <CoverArt wearer={p} banner={p.equipped.banner} className="aspect-[5/2] sm:aspect-[3/1] lg:max-h-72 lg:w-full" />
+          <div className="px-4 pb-6 sm:px-8 sm:pb-8">
+            <div className="relative -mt-14 flex flex-wrap items-end gap-x-3 gap-y-4 sm:-mt-16">
               <span className="relative">
-                <Avatar src={p.avatarUrl} name={p.nickname} size={104} className="ring-4 ring-surface" />
-                {p.online && <span className="absolute right-2 bottom-2 size-4 rounded-full border-[3px] border-surface bg-success" title="Online" />}
+                <DressedAvatar wearer={p} size={112} frame={p.equipped.frame} decoration={p.equipped.decoration} ring={!p.equipped.frame} />
+                {p.online && <span className="absolute right-2 bottom-2 size-5 rounded-full border-[3px] border-surface bg-success" title="Online" />}
               </span>
-              <div className="ml-auto flex flex-wrap items-center gap-2 pt-14">
+              <div className={cn("ml-auto flex flex-wrap items-center justify-end gap-2", !rel.isMe && "max-sm:w-full max-sm:justify-start")}>
                 {rel.isMe ? (
                   <>
-                    <ButtonLink href="/profile/edit" variant="secondary"><Pencil className="size-4" /> Edit profile</ButtonLink>
-                    <Button variant="secondary" size="icon" aria-label="Share profile" onClick={share}><Share2 className="size-4" /></Button>
+                    <ButtonLink href="/profile/customize"><Shirt /> Customize</ButtonLink>
+                    <ButtonLink href="/profile/edit" variant="secondary" className="max-sm:hidden"><Pencil /> Edit profile</ButtonLink>
+                    <ButtonLink href="/profile/edit" variant="secondary" size="icon" aria-label="Edit profile" className="sm:hidden"><Pencil /></ButtonLink>
+                    <Button variant="secondary" size="icon" aria-label="Share profile" onClick={share}><Share2 /></Button>
                   </>
                 ) : rel.blockedByMe ? (
                   <Button variant="secondary" loading={busy === "unblock"} onClick={() => run("unblock", () => api(`/api/members/${p.id}/block`, { method: "DELETE" }), "Unblocked")}>Unblock</Button>
                 ) : (
                   <>
                     {friendButton()}
-                    {rel.canMessage && <Button variant="secondary" loading={chatBusy === p.id} onClick={() => start(p.id)}><MessageCircle className="size-4" /> Message</Button>}
+                    {rel.canMessage && <Button variant="secondary" loading={chatBusy === p.id} onClick={() => start(p.id)}><MessageCircle /> Message</Button>}
                     {rel.sameAgeGroup && (
                       <Button variant={rel.following ? "secondary" : "outline"} loading={busy === "follow"} onClick={() => run("follow", () => api(`/api/members/${p.id}/follow`, { method: rel.following ? "DELETE" : "POST" }))}>
                         {rel.following ? "Following" : "Follow"}
                       </Button>
                     )}
                     <Menu
-                      trigger={(t) => <Button {...t} variant="secondary" size="icon" aria-label="More"><MoreHorizontal className="size-5" /></Button>}
+                      trigger={(t) => <Button {...t} variant="secondary" size="icon" aria-label="More"><MoreHorizontal /></Button>}
                       items={[
                         { label: "Share profile", icon: <Share2 />, onSelect: share },
                         { label: "Remove friend", icon: <UserMinus />, onSelect: () => setConfirm("unfriend"), hidden: !rel.isFriend },
@@ -176,56 +168,61 @@ function ProfileBody({ profile: p, reload }: { profile: Profile; reload: () => v
                 )}
               </div>
             </div>
-            <div className="mt-3">
-              <h1 className="flex flex-wrap items-center gap-2 font-display text-title-1 font-semibold">
-                {p.displayName || p.nickname}
-                <PlanBadge plan={p.plan} />
-                <StaffBadge role={p.role} />
-                {p.role !== "user" && <Badge tone="accent">{p.role === "admin" ? "TOGETHER team" : "Moderator"}</Badge>}
-              </h1>
-              {p.displayName && <p className="text-body font-medium text-fg-2">@{p.nickname}</p>}
-              <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-callout text-fg-2">
-                {p.age !== null && <span>{p.age} years</span>}
-                {(p.city || country) && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{[p.city, country ? `${country.flag} ${country.name}` : null].filter(Boolean).join(", ")}</span>}
-                <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />Joined {new Date(p.joinedAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span>
-              </p>
+
+            <h1 className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 font-display text-[2rem] leading-tight font-extrabold tracking-[-0.035em] sm:text-[2.5rem]">
+              <Nameplate item={p.equipped.nameplate}>{p.displayName || p.nickname}</Nameplate>
+              <PlanBadge plan={p.plan} />
+              <StaffBadge role={p.role} />
+              {p.role !== "user" && <Badge tone="accent">{p.role === "admin" ? "TOGETHER team" : "Moderator"}</Badge>}
+            </h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-callout text-fg-2">
+              {p.displayName && <span className="font-semibold text-fg">@{p.nickname}</span>}
+              {p.age !== null && <span>{p.age} years</span>}
+              {(p.city || country) && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{[p.city, country?.name].filter(Boolean).join(", ")}</span>}
+              <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />Joined {new Date(p.joinedAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span>
+            </p>
+
+            <div className="mt-5 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-x-7 sm:gap-y-2">
+              <Stat label={p.counts.posts === 1 ? "post" : "posts"} n={p.counts.posts} />
+              <Stat label={p.counts.friends === 1 ? "friend" : "friends"} n={p.counts.friends} onClick={p.restricted ? undefined : () => setList("friends")} />
+              <Stat label={p.counts.followers === 1 ? "follower" : "followers"} n={p.counts.followers} onClick={p.restricted ? undefined : () => setList("followers")} />
+              <Stat label="following" n={p.counts.following} onClick={p.restricted ? undefined : () => setList("following")} />
             </div>
+            {rel.isMe && <OwnStrip plan={p.plan} />}
+
             {p.restricted ? (
-              <div className="mt-5 flex items-center gap-3 rounded-[14px] border border-line bg-surface-2/50 p-4 text-callout text-fg-2"><Lock className="size-5 shrink-0" /> This profile is private. {rel.canRequest ? "Add them as a friend to see more." : ""}</div>
+              <p className="mt-6 flex items-center gap-2.5 text-body text-fg-2"><Lock className="size-5 shrink-0" /> This profile is private. {rel.canRequest ? "Add them as a friend to see more." : ""}</p>
             ) : (
               <>
-                {p.bio && <p className="mt-4 text-body leading-relaxed break-words whitespace-pre-wrap">{p.bio}</p>}
-                {p.interests.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{p.interests.map((i) => <InterestPill key={i.id} interest={i} size="sm" />)}</div>}
-                <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-caption text-fg-2">
-                  {p.languages.length > 0 && <span className="inline-flex items-center gap-1.5"><Languages className="size-4" />{p.languages.map(languageName).join(", ")}</span>}
-                  {p.goals.length > 0 && <span className="inline-flex items-center gap-1.5"><Globe2 className="size-4" />{p.goals.map((g) => GOALS.find((x) => x.id === g)?.label).filter(Boolean).join(" · ")}</span>}
-                </div>
+                {p.bio && <p className="mt-6 max-w-[65ch] text-body leading-relaxed break-words whitespace-pre-wrap">{p.bio}</p>}
+                {p.interests.length > 0 && <div className="mt-5 flex flex-wrap gap-1.5">{p.interests.map((i) => <InterestPill key={i.id} interest={i} size="sm" />)}</div>}
+                {(p.languages.length > 0 || p.goals.length > 0) && (
+                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-callout text-fg-2">
+                    {p.languages.length > 0 && <span className="inline-flex items-center gap-1.5"><Languages className="size-4" />{p.languages.map(languageName).join(", ")}</span>}
+                    {p.goals.length > 0 && <span className="inline-flex items-center gap-1.5"><Globe2 className="size-4" />{p.goals.map((g) => GOALS.find((x) => x.id === g)?.label).filter(Boolean).join(" · ")}</span>}
+                  </div>
+                )}
               </>
             )}
-            <div className="mt-5 grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[14px] border border-line bg-[color-mix(in_srgb,var(--surface-2)_35%,transparent)]">
-              <Stat label="Posts" n={p.counts.posts} />
-              <Stat label="Friends" n={p.counts.friends} onClick={p.restricted ? undefined : () => setList("friends")} />
-              <Stat label="Followers" n={p.counts.followers} onClick={p.restricted ? undefined : () => setList("followers")} />
-              <Stat label="Following" n={p.counts.following} onClick={p.restricted ? undefined : () => setList("following")} />
-            </div>
             {!rel.isMe && !rel.sameAgeGroup && (
-              <p className="mt-4 flex items-center gap-2 text-caption text-fg-3"><ShieldCheck className="size-4" /> Contact between teens and adults is limited for everyone&apos;s safety.</p>
+              <p className="mt-5 flex items-center gap-2 text-caption text-fg-3"><ShieldCheck className="size-4" /> Contact between teens and adults is limited for everyone&apos;s safety.</p>
             )}
           </div>
-        </Card>
+          {p.equipped.effect && <EffectArt item={p.equipped.effect} />}
+        </section>
 
         {!p.restricted && (
-          <div className="mt-6">
+          <div className="mt-8">
             <Tabs
               value={tab}
               onChange={setTab}
               className="mb-4"
               items={[
-                { value: "posts", label: <><LayoutGrid className="size-4" /> Posts</> },
-                { value: "teams", label: <><Trophy className="size-4" /> Teams</> },
-                ...(p.sections.clubs ? [{ value: "clubs" as const, label: <><ShieldCheck className="size-4" /> Clubs</> }] : []),
-                ...(p.sections.events ? [{ value: "events" as const, label: <><CalendarDays className="size-4" /> Events</> }] : []),
-                ...(rel.isMe ? [{ value: "saved" as const, label: <><Bookmark className="size-4" /> Saved</> }] : []),
+                { value: "posts", label: "Posts" },
+                { value: "teams", label: "Teams" },
+                ...(p.sections.clubs ? [{ value: "clubs" as const, label: "Clubs" }] : []),
+                ...(p.sections.events ? [{ value: "events" as const, label: "Events" }] : []),
+                ...(rel.isMe ? [{ value: "saved" as const, label: "Saved" }] : []),
               ]}
             />
             {tab === "clubs" ? (
@@ -265,16 +262,12 @@ function ProfileBody({ profile: p, reload }: { profile: Profile; reload: () => v
 }
 
 function Stat({ label, n, onClick }: { label: string; n: number; onClick?: () => void }) {
-  const inner = (
-    <>
-      <span className="tabular block text-title-3 font-semibold">{compact(n)}</span>
-      <span className="block text-micro text-fg-3">{label}</span>
-    </>
-  );
+  // On a phone the number sits over its word, so all four fit on one line.
+  const inner = <><span className="tabular font-bold text-fg max-sm:block max-sm:text-title-3">{compact(n)}</span> {label}</>;
   return onClick ? (
-    <button type="button" onClick={onClick} className="py-3 text-center transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--fg)_5%,transparent)] focus-visible:-outline-offset-2">{inner}</button>
+    <button type="button" onClick={onClick} className="min-h-11 py-1 text-left text-body text-fg-2 underline-offset-4 hover:text-fg hover:underline max-sm:text-caption">{inner}</button>
   ) : (
-    <div className="py-3 text-center">{inner}</div>
+    <span className="py-1 text-body text-fg-2 max-sm:text-caption">{inner}</span>
   );
 }
 
@@ -363,10 +356,10 @@ function PostList({ nickname, tab, pinnedId, isMe }: { nickname: string; tab: "p
     );
   }
   return (
-    <div className="space-y-4">
+    <div className="post-stack">
       {items.map((post) => (
         <div key={post.id}>
-          {post.id === pinnedId && tab === "posts" && <p className="mb-1.5 flex items-center gap-1.5 pl-1 text-micro font-semibold text-fg-3"><Pin className="size-3.5" /> Pinned</p>}
+          {post.id === pinnedId && tab === "posts" && <p className="-mb-2 flex items-center gap-1.5 px-4 pt-4 text-micro sm:px-5 font-semibold text-fg-3"><Pin className="size-3.5" /> Pinned</p>}
           <PostCard post={post} onGone={(id) => setGone((g) => new Set(g).add(id))} />
         </div>
       ))}
@@ -389,7 +382,7 @@ function PeopleModal({ nickname, kind, onClose }: { nickname: string; kind: null
         <ul className="space-y-1">
           {data.items.map((u) => (
             <li key={u.id}>
-              <Link href={`/u/${u.nickname}`} onClick={onClose} className="flex items-center gap-3 rounded-[12px] px-1.5 py-1.5 transition-colors hover:bg-surface-2">
+              <Link href={`/u/${u.nickname}`} onClick={onClose} className="flex items-center gap-3 rounded-field px-1.5 py-1.5 transition-colors hover:bg-surface-2">
                 <Avatar src={u.avatarUrl} name={u.nickname} size={40} />
                 <span className="flex items-center gap-1.5 font-semibold">{u.nickname}<PlanBadge plan={u.plan} /></span>
               </Link>
@@ -398,5 +391,18 @@ function PeopleModal({ nickname, kind, onClose }: { nickname: string; kind: null
         </ul>
       )}
     </Modal>
+  );
+}
+
+/** Your own profile: plan, Coins and quests at a glance, each a way in. Only real values from the account. */
+function OwnStrip({ plan }: { plan: Plan }) {
+  const { badges } = useBadges();
+  const tile = "press flex min-h-11 items-center gap-2 rounded-full border border-[var(--card-edge)] px-3.5 py-2 text-callout font-semibold shadow-[inset_0_1px_0_var(--card-hi)] [background:var(--card-sheen),var(--card-fill)] transition-[border-color] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--card-edge))]";
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      <Link href="/premium" className={tile}><Crown className={cn("size-4", plan === "free" ? "text-fg-3" : "text-accent")} />{plan === "free" ? "Free plan · Upgrade" : `${planName(plan)} member`}</Link>
+      <Link href="/shop?tab=coins" className={tile} aria-label={`${badges.coins} Coins`}><Coins amount={badges.coins} /></Link>
+      <Link href="/shop?tab=quests" className={tile}><Target className="size-4 text-accent" />Quests</Link>
+    </div>
   );
 }

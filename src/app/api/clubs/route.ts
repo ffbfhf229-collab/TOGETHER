@@ -8,6 +8,7 @@ import { sendMail } from "@/server/mail";
 import { env } from "@/server/env";
 import { forbidden, badRequest } from "@/server/errors";
 import { asSystem } from "@/server/db";
+import { resolvePlace } from "@/server/places";
 
 export const GET = handler({ auth: "member" }, async ({ user, db, query }) => {
   const q = (query.get("q") ?? "").trim().slice(0, 60);
@@ -52,12 +53,13 @@ export const POST = handler({ auth: "member", body: clubApplicationSchema, limit
     if (body.existenceDocId) await assertOwnMedia(tx, user.id, body.existenceDocId, ["verification"]);
     if (body.logoId) await assertOwnMedia(tx, user.id, body.logoId, ["club_logo"]);
     if (body.coverId) await assertOwnMedia(tx, user.id, body.coverId, ["club_cover"]);
+    const place = await resolvePlace(tx, { cityId: body.cityId, city: body.city, countryCode: body.countryCode });
     const slug = await uniqueSlug(tx, "clubs", body.name);
     const [club] = await tx<{ id: string }[]>`
-      insert into public.clubs (slug, name, category_id, description, logo_id, cover_id, city, country_code, venue_name, venue_address,
+      insert into public.clubs (slug, name, category_id, description, logo_id, cover_id, city, city_id, country_code, venue_name, venue_address,
                                 schedule, contact_email, contact_phone, website, organization_name, organization_type, registration_number, owner_id)
       values (${slug}, ${body.name}, ${body.categoryId}, ${body.description}, ${body.logoId ?? null}, ${body.coverId ?? null},
-              ${body.city}, ${body.countryCode}, ${body.venueName}, ${body.venueAddress}, ${tx.json(body.schedule as never)},
+              ${place.city}, ${place.cityId}, ${place.countryCode}, ${body.venueName}, ${body.venueAddress}, ${tx.json(body.schedule as never)},
               ${body.contactEmail}, ${body.contactPhone || null}, ${body.website || null}, ${body.organizationName},
               ${body.organizationType}, ${body.registrationNumber || null}, ${user.id})
       returning id`;

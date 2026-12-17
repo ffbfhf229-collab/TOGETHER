@@ -67,7 +67,7 @@ function ShareBody({ post, onShared }: { post: Post; onShared?: (shares: number)
         </Button>
       </div>
       <div>
-        <p className="mb-2 text-caption font-semibold text-fg-3 uppercase">Send in a chat</p>
+        <p className="mb-2 text-caption font-semibold text-fg-3">Send in a chat</p>
         {isLoading ? (
           <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>
         ) : chats.length === 0 ? (
