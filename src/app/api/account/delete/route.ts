@@ -27,7 +27,10 @@ export const POST = handler({ auth: "user", body: deleteAccountSchema, limit: "p
   }
   await cancelAllForDeletedAccount(user.id);
 
-  const keys = await asSystem(async (tx) => {
+  const keys = await retryOnDeadlock(() => asSystem(async (tx) => {
+    // Deletions touch rows shared with friends (friendships, chats, likes): two friends deleting at
+    // the same moment would lock them in opposite order. One deletion at a time avoids that.
+    await tx`select pg_advisory_xact_lock(hashtext('together:account-delete'))`;
     const id = user.id;
     // Direct and group chats this account was in; any that end up with nobody left are removed below.
     const chats = await tx<{ id: string }[]>`
@@ -68,7 +71,7 @@ export const POST = handler({ auth: "user", body: deleteAccountSchema, limit: "p
                    and not exists (select 1 from public.conversation_members m where m.conversation_id = c.id)`;
     }
     return media.map((m) => m.storage_key);
-  });
+  }));
   await deleteStored(keys);
   await clearSessionCookie();
   await drainFirebaseDeletions().catch(() => console.error('[auth] Provider cleanup queued for maintenance.'));
@@ -84,3 +87,16 @@ export const POST = handler({ auth: "user", body: deleteAccountSchema, limit: "p
   }).catch((e) => console.error("[mail]", e));
   return { ok: true };
 });
+
+/** Runs a transaction again (up to 3 times) when Postgres aborted it to break a deadlock. */
+async function retryOnDeadlock<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (attempt >= 3 || (code !== "40P01" && code !== "40001")) throw e;
+      await new Promise((r) => setTimeout(r, 50 * attempt));
+    }
+  }
+}

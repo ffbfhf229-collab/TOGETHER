@@ -57,6 +57,15 @@ export async function economyTests({ step, sql, owner, client, users, expectStat
     assert.equal((await put("/api/coins/rewards", { rules: [{ plan: "plus", interval: "month", coins: 150, enabled: true }], reason })).data.changed, 0);
     assert.equal(await auditCount("coins.rewards_changed"), 1);
     await sql`update public.coin_reward_rules set coins = 0, enabled = false where plan = 'plus' and interval = 'month'`;
+    // The console saves every row it shows (one per plan and billing period, PREMIUM included).
+    const all = (await owner.get("/api/coins?range=30d")).data.rules.map((x) => ({ plan: x.plan, interval: x.interval, coins: x.coins, enabled: x.enabled }));
+    assert.ok(all.some((x) => x.plan === "premium"), "PREMIUM rewards are listed");
+    const premium = all.find((x) => x.plan === "premium" && x.interval === "month");
+    Object.assign(premium, { coins: 90, enabled: true });
+    const whole = await put("/api/coins/rewards", { rules: all, reason });
+    expectStatus(whole, 200);
+    assert.equal(whole.data.changed, 1);
+    await sql`update public.coin_reward_rules set coins = 0, enabled = false where plan = 'premium' and interval = 'month'`;
   });
 
   await step("coins: an adjustment posts once per request id, notifies once and never goes below zero", async () => {

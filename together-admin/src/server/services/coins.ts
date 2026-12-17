@@ -59,16 +59,20 @@ export async function coinsOverview(range: Range) {
   };
 }
 
+const REWARD_PLANS = ["premium", "club", "plus", "master"] as const;
+const REWARD_INTERVALS = ["month", "year"] as const;
+
 export const rewardRulesInput = z
   .object({
     rules: z
       .array(z.object({
-        plan: z.enum(["premium", "club", "plus", "master"]),
-        interval: z.enum(["month", "year"]),
+        plan: z.enum(REWARD_PLANS),
+        interval: z.enum(REWARD_INTERVALS),
         coins: z.number().int("Use whole Coins.").min(0, "Use 0 or more.").max(1_000_000, "At most 1,000,000 Coins."),
         enabled: z.boolean(),
       }).strict())
-      .min(1).max(6),
+      // One row per plan and billing period (migration 0030 added PREMIUM, so the table holds 8 rows).
+      .min(1).max(REWARD_PLANS.length * REWARD_INTERVALS.length),
     reason: zReason,
   })
   .strict();

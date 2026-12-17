@@ -41,7 +41,8 @@
     "test:admin-ui": "npm --prefix together-admin run test:ui",
     "admin:desktop:build": "npm --prefix dashboard-admin run build",
     "test:admin-desktop": "node dashboard-admin/tests/desktop.mjs",
-    "test:stripe-setup": "node tests/stripe-setup.test.mjs"
+    "test:stripe-setup": "node tests/stripe-setup.test.mjs",
+    "test:five-users": "node tests/five-user-smoke.mjs --local"
   },
   "engines": {
     "node": ">=20.9.0"

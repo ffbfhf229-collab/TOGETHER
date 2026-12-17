@@ -350,7 +350,17 @@ export async function ensureDirect(tx: Tx, user: SessionUser, otherId: string): 
     await tx`update public.conversation_members set hidden = false where conversation_id = ${existing.id} and user_id = ${user.id}`;
     return existing.id;
   }
-  const [c] = await tx<{ id: string }[]>`insert into public.conversations (kind, direct_key, created_by) values ('direct', ${key}, ${user.id}) returning id`;
+  // Both members can open the chat at the same moment: the second insert waits for the first,
+  // then does nothing, and reads the chat the first one created (with both members already in it).
+  const [c] = await tx<{ id: string }[]>`
+    insert into public.conversations (kind, direct_key, created_by) values ('direct', ${key}, ${user.id})
+    on conflict (direct_key) do nothing returning id`;
+  if (!c) {
+    const [raced] = await tx<{ id: string }[]>`select id from public.conversations where direct_key = ${key}`;
+    if (!raced) throw notFound("Member not found.");
+    await tx`update public.conversation_members set hidden = false where conversation_id = ${raced.id} and user_id = ${user.id}`;
+    return raced.id;
+  }
   await tx`insert into public.conversation_members (conversation_id, user_id, role) values (${c.id}, ${user.id}, 'member'), (${c.id}, ${otherId}, 'member')`;
   return c.id;
 }

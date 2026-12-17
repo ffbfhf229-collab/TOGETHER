@@ -45,8 +45,18 @@ export function useTheme() {
   return { pref, set };
 }
 
+const noSubscription = () => () => {};
+/**
+ * False in the server HTML and until React has hydrated. A tap before that has no handler and is lost
+ * (seen on iPhone WebKit, which hydrates later), so these controls stay disabled until they work.
+ */
+function useHydrated() {
+  return useSyncExternalStore(noSubscription, () => true, () => false);
+}
+
 export function ThemeSwitcher({ className, labels }: { className?: string; labels?: boolean }) {
   const { pref, set } = useTheme();
+  const hydrated = useHydrated();
   const opts: { v: ThemePref; icon: React.ReactNode; label: string }[] = [
     { v: "light", icon: <Sun />, label: "Light" },
     { v: "dark", icon: <Moon />, label: "Dark" },
@@ -62,6 +72,7 @@ export function ThemeSwitcher({ className, labels }: { className?: string; label
           aria-checked={pref === o.v}
           aria-label={o.label}
           title={o.label}
+          disabled={!hydrated}
           onClick={() => set(o.v)}
           className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2.5 text-micro font-semibold transition-colors duration-150 [&_svg]:size-4", pref === o.v ? "bg-surface text-fg shadow-[0_1px_2px_rgb(0_0_0/0.12)] dark:bg-surface-3" : "text-fg-3 hover:text-fg")}
         >
@@ -178,6 +189,7 @@ export function AppearanceSync() {
 
 export function AccentPicker({ className }: { className?: string }) {
   const { accent, set } = useAppearance();
+  const hydrated = useHydrated();
   return (
     <div className={cn("flex flex-wrap gap-2.5", className)} role="radiogroup" aria-label="Accent colour">
       {ACCENTS.map((a) => (
@@ -188,6 +200,7 @@ export function AccentPicker({ className }: { className?: string }) {
           aria-checked={accent === a.v}
           aria-label={a.label}
           title={a.label}
+          disabled={!hydrated}
           onClick={() => void set({ accent: a.v })}
           className={cn("relative flex size-10 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-surface transition active:scale-90", accent === a.v ? "ring-2" : "hover:scale-105")}
           style={{ background: a.color, ["--tw-ring-color" as string]: a.color }}
@@ -240,6 +253,7 @@ export function usePalette() {
 /** Theme cards with a small live preview of each ground and its light. */
 export function ThemeGallery({ className }: { className?: string }) {
   const { palette, set } = usePalette();
+  const hydrated = useHydrated();
   return (
     <div role="radiogroup" aria-label="Theme" className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5", className)}>
       {PALETTES.map((p) => {
@@ -250,6 +264,7 @@ export function ThemeGallery({ className }: { className?: string }) {
             type="button"
             role="radio"
             aria-checked={on}
+            disabled={!hydrated}
             onClick={() => set(p.v)}
             className={cn(
               "group press flex flex-col overflow-hidden rounded-[18px] text-left shadow-[inset_0_0_0_1px_var(--line)] transition-[box-shadow,transform] duration-200",
