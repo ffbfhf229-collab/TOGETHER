@@ -33,12 +33,14 @@ upgrades remote connections to certificate-verified TLS. The startup migrator
 creates `together_app` with no superuser or RLS bypass. The public application
 cannot access the separate owner-admin schema.
 
-Firebase project `together-6e20b` has email/password enabled. Use its dedicated
-`together-auth` service account with Firebase Authentication Admin only.
-The owner approved one replacement key, now created. Google reports the filename
-`together-6e20b-26f9cdd032a0.json`, but the browser returned no download path and
-the file has not been recovered locally. Locate this exact download; do not
-create another key automatically. Never commit or display its JSON.
+Production uses Firebase project `together-a1e32` (display name "Together",
+project number 684434017378). Set `FIREBASE_PROJECT_ID=together-a1e32`; the
+service-account JSON must have the same `project_id`, or startup stops.
+In that project: Authentication → Get started → Sign-in method → enable
+Email/Password, and register one Web app (Project settings → Your apps) to obtain
+the REST API key. Generate the service-account key under Project settings →
+Service accounts. Never commit or display its JSON. The older project
+`together-6e20b` is no longer used for production.
 The registered web app provides a REST API key used only by the backend.
 After Render assigns a real HTTPS hostname, add that exact hostname to Firebase
 Authentication's authorized domains. The server sends exact-origin continue
@@ -81,9 +83,9 @@ public reports, screenshots, build arguments or browser code.
 | `SESSION_SECRET` | Stable random secret of at least 32 characters |
 | `DOCUMENT_ENCRYPTION_KEY` | Existing 32-byte document key, 64 hex characters |
 | `AUTH_PROVIDER` | `firebase` |
-| `FIREBASE_PROJECT_ID` | `together-6e20b` |
+| `FIREBASE_PROJECT_ID` | `together-a1e32` |
 | `FIREBASE_API_KEY` | Private server REST configuration |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Approved dedicated service account JSON |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Service-account JSON from `together-a1e32` (same project_id) |
 | `STORAGE_DRIVER` | `cloudinary` |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Exact private provider values |
 | `LOW_MEMORY_MODE`, `DATA_DIR` | `1`, `/tmp/together` (scratch files only) |

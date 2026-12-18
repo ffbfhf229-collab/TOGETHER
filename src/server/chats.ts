@@ -267,7 +267,8 @@ export async function sendMessage(
   else if (screen.review) await queueReview(tx, user, row.id, screen.review);
   await publish(tx, { topic: `conv:${conv.id}`, type: "message", data: { conversationId: conv.id, id: row.id } });
   if (recipients.length) await publish(tx, { to: recipients, type: "inbox", data: { conversationId: conv.id } });
-  const [msg] = await loadMessages(tx, user, conv.id, new Date(row.created_at.getTime() + 1), 1);
+  // By id: with several senders in one chat at the same moment, "newest before my timestamp" could be someone else's message.
+  const [msg] = await loadMessages(tx, user, conv.id, null, 1, row.id);
   return { ...msg, safetyNotice: screen.notice };
 }
 

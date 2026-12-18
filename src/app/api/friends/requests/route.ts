@@ -34,6 +34,9 @@ const schema = z.object({ targetId: z.uuid(), source: z.enum(["search", "profile
 
 export const POST = handler({ auth: "member", body: schema, limit: "friendRequest" }, async ({ body, user, db }) => {
   return db(async (tx) => {
+    // One request at a time per pair: two people asking each other at the same moment become friends instead of
+    // leaving two opposite pending requests (neither would see the other's uncommitted request).
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`friend-pair:${[user.id, body.targetId].sort().join(":")}`}, 0))`;
     const pair = await pairInfo(tx, user, body.targetId);
     if (!pair) throw notFound("Member not found.");
     if (body.source === "search") {

@@ -94,6 +94,10 @@ export function LiveUpdates() {
     void mutate("/api/account/guardian");
     router.refresh();
   });
-  useRealtime("__reconnect", () => refreshBadges());
+  // Events sent while the connection was down are not replayed: refetch what they would have refreshed.
+  useRealtime("__reconnect", () => {
+    refreshBadges();
+    mutate((k) => typeof k === "string" && (k.startsWith("/api/conversations") || k.startsWith("/api/notifications") || k.startsWith("/api/friends")));
+  });
   return null;
 }

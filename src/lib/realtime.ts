@@ -10,6 +10,7 @@ const bound = new Set<string>();
 let source: EventSource | null = null;
 let users = 0;
 let retry = 0;
+let connectedOnce = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function bind(type: string) {
@@ -32,7 +33,9 @@ function connect() {
   bound.clear();
   source.addEventListener("ready", () => {
     retry = 0;
-    handlers.get("__reconnect")?.forEach((h) => h({}));
+    // Only after a drop: the first connection has nothing to catch up on.
+    if (connectedOnce) handlers.get("__reconnect")?.forEach((h) => h({}));
+    connectedOnce = true;
   });
   for (const type of handlers.keys()) bind(type);
   source.onerror = () => {

@@ -108,6 +108,11 @@ export async function stopSearch(user: SessionUser) {
 /** Heartbeat + matching. Called every few seconds by a searching member's app. */
 export async function pollSearch(user: SessionUser): Promise<PlanetState> {
   return asSystem(async (tx) => {
+    // Lock order: the matching lock first, then queue rows. Taking my own row first and the
+    // lock second deadlocks against a matcher that holds the lock and needs my row.
+    const [peek] = await tx<{ searching: boolean }[]>`
+      select status = 'searching' and expires_at > now() as searching from public.friend_match_queue where user_id = ${user.id}`;
+    if (peek?.searching) await tx`select pg_advisory_xact_lock(${LOCK_KEY}::bigint)`;
     let [q] = await tx<QueueRow[]>`
       update public.friend_match_queue set last_seen_at = now() where user_id = ${user.id}
       returning user_id, filters, status, match_id, started_at, expires_at`;
@@ -116,8 +121,8 @@ export async function pollSearch(user: SessionUser): Promise<PlanetState> {
         [q] = await tx<QueueRow[]>`
           update public.friend_match_queue set status = 'expired' where user_id = ${user.id}
           returning user_id, filters, status, match_id, started_at, expires_at`;
-      } else {
-        await tx`select pg_advisory_xact_lock(${LOCK_KEY}::bigint)`;
+      } else if (peek?.searching) {
+        // (A search that started after the peek is matched on the next heartbeat, never out of lock order.)
         const matchId = await tryMatch(tx, user);
         if (matchId) q = { ...q, status: "matched", match_id: matchId };
       }

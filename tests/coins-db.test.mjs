@@ -196,12 +196,13 @@ try {
   });
   await step("a limited number of copies is never oversold", async () => {
     const it = await item("ribbon");
-    await admin`update public.shop_items set stock_limit = 3 where id = ${it.id}`;
+    // 3 copies left: the earlier "different items" race may already have sold one.
+    await admin`update public.shop_items set stock_limit = ${it.sold_count + 3} where id = ${it.id}`;
     const buyers = await Promise.all(Array.from({ length: 8 }, () => member()));
     for (const b of buyers) await give(b, 1000);
     const results = await Promise.allSettled(buyers.map((b) => buy(b, it)));
     eq(results.filter((r) => r.status === "fulfilled").length, 3);
-    eq((await item("ribbon")).sold_count, 3);
+    eq((await item("ribbon")).sold_count, it.sold_count + 3);
     await admin`update public.shop_items set stock_limit = null where id = ${it.id}`;
   });
   await step("suspended accounts can't buy", async () => {

@@ -8,7 +8,7 @@ import { makeFriends } from "@/server/friends";
 export const PATCH = handler({ auth: "member", body: z.object({ action: z.enum(["accept", "decline", "cancel"]) }) }, async ({ params, user, db, body }) => {
   return db(async (tx) => {
     const [r] = await tx<{ id: string; from_user: string; to_user: string; status: string }[]>`
-      select id, from_user, to_user, status from public.friend_requests where id = ${params.id}`;
+      select id, from_user, to_user, status from public.friend_requests where id = ${params.id} for update`; // accept, decline and cancel at the same moment: one wins, the others see it handled
     if (!r) throw notFound();
     if (r.status !== "pending") throw badRequest("This request was already handled.");
     if (body.action === "cancel") {
