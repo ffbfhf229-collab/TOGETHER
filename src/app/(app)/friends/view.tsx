@@ -21,6 +21,7 @@ import { getCountry, languageName } from "@/lib/geo";
 import { hueOf, timeAgo, dateOnly, tonalCover } from "@/lib/format";
 import type { FriendCard, UserMini } from "@/lib/types";
 import { PlanetPanel } from "@/components/planet/panel";
+import { SponsoredCard, useAds } from "@/components/ads";
 
 type Tab = "planet" | "discover" | "requests" | "friends";
 type Filters = { countryCode?: string; city?: string; distanceKm?: number; languages?: string[]; ageMin?: number; ageMax?: number; gender: "any" | "male" | "female"; interests?: string[] };
@@ -57,6 +58,7 @@ export function FriendsView({ initialTab }: { initialTab: Tab }) {
 // ─── Discover ────────────────────────────────────────────────────────────
 function Discover() {
   const me = useUser();
+  const friendAds = useAds("friends", 1);
   const [filters, setFilters] = useState<Filters>({ gender: "any" });
   const [round, setRound] = useState(0);
   const [open, setOpen] = useState(false);
@@ -108,6 +110,7 @@ function Discover() {
       ) : data ? (
         <Stack key={`${JSON.stringify(filters)}:${round}`} items={data.items} onReload={() => setRound((r) => r + 1)} onFilters={() => setOpen(true)} />
       ) : null}
+      {data && friendAds.ads[0] && <SponsoredCard ad={friendAds.ads[0]} placement="friends" className="mx-auto w-full max-w-md" />}
 
       <p className="mx-auto flex max-w-md items-start gap-2 text-center text-caption text-fg-3">
         <HeartHandshake className="mt-0.5 size-4 shrink-0" />

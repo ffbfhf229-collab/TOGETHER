@@ -47,6 +47,8 @@ export type Entitlements = {
   promotionDiscountPercent: number;
   /** Free one-day post promotions per calendar month. */
   freePromotionsPerMonth: number;
+  /** Never shown ads. Enforced on the server and in the database (app.ad_viewer). */
+  adFree: boolean;
 };
 
 export type PlanInfo = {
@@ -73,6 +75,7 @@ const FREE_ENTITLEMENTS: Entitlements = {
   communityChannels: 6,
   promotionDiscountPercent: 0,
   freePromotionsPerMonth: 0,
+  adFree: false,
 };
 
 const PREMIUM_ENTITLEMENTS: Entitlements = {
@@ -83,6 +86,7 @@ const PREMIUM_ENTITLEMENTS: Entitlements = {
   communityChannels: 25,
   promotionDiscountPercent: 5,
   freePromotionsPerMonth: 1,
+  adFree: true,
 };
 
 /** The plans the app offers. */
@@ -102,6 +106,7 @@ export const PLANS: Record<"free" | PaidPlan, PlanInfo> = {
       "Join events, clubs and communities",
       "Unlimited chats",
       "Create communities (basic)",
+      "Clearly labelled ads while browsing",
     ],
   },
   premium: {
@@ -114,6 +119,7 @@ export const PLANS: Record<"free" | PaidPlan, PlanInfo> = {
     entitlements: PREMIUM_ENTITLEMENTS,
     legacy: false,
     features: [
+      "No ads",
       "Unlimited posts",
       "Profile cover image, accent colour and a pinned post",
       "Longer bio (500 characters) and 20 interests",
@@ -161,8 +167,8 @@ export const LEGACY_PLANS: Record<LegacyPlan, PlanInfo> = {
     monthlyCents: null,
     yearlyCents: null,
     legacy: true,
-    features: ["5 posts per week", "Profile extras"],
-    entitlements: { ...FREE_ENTITLEMENTS, postsPerWeek: 5, profileExtras: true, bioLimit: 500, interestLimit: 20, communityChannels: 25 },
+    features: ["5 posts per week", "Profile extras", "No ads"],
+    entitlements: { ...FREE_ENTITLEMENTS, adFree: true, postsPerWeek: 5, profileExtras: true, bioLimit: 500, interestLimit: 20, communityChannels: 25 },
   },
   master: {
     id: "master",
@@ -172,7 +178,7 @@ export const LEGACY_PLANS: Record<LegacyPlan, PlanInfo> = {
     monthlyCents: null,
     yearlyCents: null,
     legacy: true,
-    features: ["Unlimited posts", "Profile extras", "1 free post promotion a month, 5% off promotions"],
+    features: ["Unlimited posts", "Profile extras", "1 free post promotion a month, 5% off promotions", "No ads"],
     entitlements: PREMIUM_ENTITLEMENTS,
   },
 };
@@ -193,6 +199,7 @@ export const hasProfileExtras = (plan: Plan) => entitlements(plan).profileExtras
 export const bioLimit = (plan: Plan) => entitlements(plan).bioLimit;
 export const interestLimit = (plan: Plan) => entitlements(plan).interestLimit;
 export const postsPerWeek = (plan: Plan) => entitlements(plan).postsPerWeek;
+export const isAdFree = (plan: Plan) => entitlements(plan).adFree;
 
 /**
  * What the server tells pages about a paid plan. `cents` is what Stripe

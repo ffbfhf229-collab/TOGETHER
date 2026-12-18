@@ -1,6 +1,10 @@
 import { Doc, Sec } from "@/components/legal";
 
-export const metadata = { title: "Community guidelines" };
+export const metadata = {
+  title: "Community guidelines",
+  description: "How we treat each other on TOGETHER, how young members are protected, and what to do when something goes wrong.",
+  alternates: { canonical: "/legal/guidelines" },
+};
 
 export default function GuidelinesPage() {
   return (

@@ -25,6 +25,7 @@ for (const [label, args] of [
   ['credential-redaction', ['--test', 'tests/redact.test.mjs']],
   ['hosted-config', ['--test', 'tests/hosted-config.test.mjs']],
   ['storage', ['tests/storage-s3.test.mjs']],
+  ['ads-db', ['tests/ads-db.test.mjs']],
   ['api', ['tests/e2e.mjs']],
   ['browser', ['node_modules/@playwright/test/cli.js', 'test', '--project=desktop', '--project=mobile', '--project=ios-webkit']],
   ['build', ['node_modules/next/dist/bin/next', 'build']],

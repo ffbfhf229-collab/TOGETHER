@@ -16,10 +16,16 @@ import { desktopReleases } from "@/server/releases";
 import { PLANS, PLAN_ORDER, formatEuro } from "@/lib/constants";
 import { cn } from "@/lib/cn";
 
+const TITLE = "TOGETHER: find friends, teammates, clubs and communities";
+const DESCRIPTION =
+  "TOGETHER is a free social app to find friends with similar interests, gaming teammates, verified clubs, communities and events near you. Safe by design.";
+
 export const metadata: Metadata = {
-  title: { absolute: "TOGETHER — Find your people" },
-  description: "Friends, teammates, verified clubs, communities and events near you. Safe by design.",
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
   alternates: { canonical: "/" },
+  openGraph: { type: "website", url: "/", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 const NAV = [
@@ -58,7 +64,9 @@ const SAFETY = [
 
 /** Plain answers; each one describes how the app works today. */
 const FAQ: { q: string; a: string }[] = [
-  { q: "Is TOGETHER free?", a: "Yes. Everyone gets the full app for free: friends, clubs, communities, events and messages. Paid plans only add posting volume, profile extras or tools for clubs, and they're available from age 18." },
+  { q: "Is TOGETHER free?", a: "Yes. Everyone gets the full app for free: friends, clubs, communities, events and messages. On Free you may see a few ads, always marked “Sponsored”, while browsing the feed, videos, Find Friends and search, but never in chats or account screens. Paid plans add posting volume, profile extras, no ads or tools for clubs, and they're available from age 18." },
+  { q: "How does TOGETHER work?", a: "Create a free account, pick at least three interests and your city, and TOGETHER suggests people, posts, clubs, communities and events that match, each with the reason it was picked. Send a friend request, join a community or apply for a spot in an activity. Chats open once you're friends or both agree." },
+  { q: "Can I find gaming teammates?", a: "Yes. Choose Gaming as an interest, then post a team search or apply to someone else's. When you're accepted, a group chat opens for the team. Communities also have text channels and voice rooms for up to 8 people, so you can plan and play together." },
   { q: "Who can join?", a: "Anyone aged 13 or over. Members aged 13–17 only meet and message other teens, and adults can't contact them. Depending on your country, younger members need a parent or guardian to confirm their account." },
   { q: "Can other people see where I live?", a: "No. Your exact position is never stored or shown. Distance search uses an area of about 11 km, and you decide whether your city is visible at all." },
   { q: "Who can message me?", a: "Direct chats open only with consent: after you're friends, or when you both agree, for example by joining the same team. You can also switch direct messages off entirely." },
@@ -73,6 +81,26 @@ export default async function Landing() {
   if (user && user.status !== "banned") redirect(user.onboarded ? "/home" : "/onboarding");
   // On sale once a paid plan has its Stripe Product and Price configured (checkout re-checks them in Stripe).
   const paymentsOn = env.stripe.planConfigured("premium") || env.stripe.planConfigured("club");
+  // Structured data for search engines: only facts the app shows elsewhere on this page. Paid offers are
+  // listed only while they are really on sale, with the price the pricing section shows.
+  const premiumCents = env.stripe.planConfigured("premium") ? env.stripe.displayCents("premium", "month") ?? PLANS.premium.monthlyCents : null;
+  const site = env.appUrl;
+  const offer = (name: string, cents: number) => ({ "@type": "Offer", name, price: (cents / 100).toFixed(2), priceCurrency: "EUR" });
+  const structuredData = [
+    { "@context": "https://schema.org", "@type": "WebSite", name: "TOGETHER", url: `${site}/`, description: DESCRIPTION },
+    { "@context": "https://schema.org", "@type": "Organization", name: "TOGETHER", url: `${site}/`, logo: `${site}/icons/app-gradient-512.png` },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "TOGETHER",
+      url: `${site}/`,
+      description: DESCRIPTION,
+      applicationCategory: "SocialNetworkingApplication",
+      operatingSystem: "Any (runs in the browser)",
+      browserRequirements: "Requires a current browser with JavaScript",
+      offers: [offer(PLANS.free.name, 0), ...(premiumCents ? [offer(PLANS.premium.name, premiumCents)] : [])],
+    },
+  ];
 
   return (
     <div className="relative min-h-dvh overflow-x-clip [--dock:0px]">
@@ -95,6 +123,7 @@ export default async function Landing() {
       </header>
 
       <main id="top">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
         <section className="mx-auto max-w-6xl px-5 pt-12 sm:pt-16 lg:pt-20">
           <div className="grid items-end gap-x-12 gap-y-7 lg:grid-cols-[1fr_400px]">
             <h1 className="font-display text-[clamp(3.6rem,11.5vw,9rem)] leading-[0.86] font-extrabold tracking-[-0.06em]">Find your people.</h1>
@@ -190,7 +219,7 @@ export default async function Landing() {
         <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-5 pt-24 lg:pt-36">
           <Reveal className="max-w-2xl">
             <h2 className="text-title-1 sm:text-[44px] sm:leading-[1.02]">Free is the whole app.</h2>
-            <p className="mt-4 text-[17px] leading-relaxed text-fg-2">{PLANS.premium.name} upgrades your own account. {PLANS.club.name} is a separate plan for verified clubs. Meeting people never costs anything.</p>
+            <p className="mt-4 text-[17px] leading-relaxed text-fg-2">{PLANS.premium.name} upgrades your own account and removes ads. {PLANS.club.name} is a separate plan for verified clubs. Meeting people never costs anything.</p>
           </Reveal>
           <div className="mt-12 grid gap-y-10 md:grid-cols-3">
             {PLAN_ORDER.map((id, i) => {

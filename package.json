@@ -18,6 +18,7 @@
     "make-admin": "node scripts/make-admin.mjs",
     "stripe:setup": "node scripts/stripe-setup.mjs",
     "test:coins": "node tests/coins-db.test.mjs",
+    "test:ads": "node tests/ads-db.test.mjs",
     "test:storage": "node tests/storage-s3.test.mjs",
     "test:safety": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/safety-detect.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/assistant.test.mjs",
     "test:e2e": "node tests/e2e.mjs",

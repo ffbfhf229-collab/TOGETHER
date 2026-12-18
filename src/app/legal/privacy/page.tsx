@@ -3,7 +3,11 @@ import { env } from "@/server/env";
 import { Doc, Sec } from "@/components/legal";
 import { POLICY_VERSION } from "@/lib/constants";
 
-export const metadata = { title: "Privacy policy" };
+export const metadata = {
+  title: "Privacy policy",
+  description: "What data TOGETHER stores, why, how long, and how to export or delete it.",
+  alternates: { canonical: "/legal/privacy" },
+};
 
 export default function PrivacyPage() {
   const op = env.operator;
@@ -55,10 +59,17 @@ export default function PrivacyPage() {
           <li><strong>Voice rooms and calls</strong> connect your browser directly to the other participants (WebRTC). Unless the operator runs a relay (TURN) server, the participants&apos; devices can see each other&apos;s IP addresses during a call. STUN servers configured by the operator also see your IP address.</li>
           <li><strong>Authorities</strong> only where we are legally obliged, for example to protect a child in danger.</li>
         </ul>
-        <p>We do not sell personal data and do not show third-party advertising or tracking.</p>
+        <p>We do not sell personal data and use no third-party advertising networks or tracking.</p>
+        <p>
+          <strong>Ads.</strong> Members on the free plan may see clearly labelled ads (&ldquo;Sponsored&rdquo;) in the feed, video browsing, Find Friends and search
+          results. TOGETHER shows these ads itself: no ad network receives your data, ads are not chosen from your profile or activity, and members under 18 only see
+          campaigns approved for all ages. To limit how often you see the same ad, we count per day how often each campaign was shown to you and whether you tapped it.
+          These counts are deleted after 14 days or with your account; statistics for an advertiser contain totals only. When you tap an ad, the advertiser&apos;s website
+          opens and its own privacy policy applies. PREMIUM members see no ads, and there are never ads in chats, sign-in, security or account screens.
+        </p>
       </Sec>
       <Sec title="6. Cookies and local storage">
-        <p>We use one strictly necessary cookie (<code>tg_session</code>) to keep you signed in. Your theme, accent colour and similar display choices are stored in your browser&apos;s local storage. We use no analytics or advertising cookies, so no cookie banner is needed.</p>
+        <p>We use one strictly necessary cookie (<code>tg_session</code>) to keep you signed in. Your theme, accent colour and similar display choices are stored in your browser&apos;s local storage. We use no analytics or advertising cookies (ads, too, work without cookies), so no cookie banner is needed.</p>
       </Sec>
       <Sec title="7. How long we keep data">
         <ul>

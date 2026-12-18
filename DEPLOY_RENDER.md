@@ -179,11 +179,13 @@ Live keys (`sk_live_…`) are refused unless `STRIPE_ALLOW_LIVE=1` is set on pur
      needed.
   3. Add the domain to Firebase → Authentication → Authorized domains.
   4. If payments are on, move the Stripe webhook endpoint to the new origin.
-- **Google.** Only public pages are listed in `robots.txt`: `/`, `/download`,
-  `/signup`, `/login` and `/legal/`. Member areas and `/api/` are disallowed.
-  The sitemap is served at `/sitemap.xml`. Once the final domain is live:
-  1. Verify it in Google Search Console with a DNS TXT record.
-  2. Submit `<origin>/sitemap.xml`.
+- **Google.** Only public pages are allowed in `robots.txt`: `/`, `/download`,
+  `/signup`, `/login` and `/legal/`. Member areas, the admin area and `/api/` are
+  disallowed. The sitemap is served at `/sitemap.xml`. Once the final address is
+  live, follow `docs/PUBLIC_LAUNCH_GUIDE.md` → "Google Search Console": verify
+  with a DNS TXT record (own domain) or with the HTML tag through the optional
+  `GOOGLE_SITE_VERIFICATION` variable (`….onrender.com`), then submit
+  `<origin>/sitemap.xml`.
 
   On Render Free the service sleeps when idle, so the first request after a
   pause is slow.

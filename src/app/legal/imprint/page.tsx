@@ -1,7 +1,11 @@
 import { env } from "@/server/env";
 import { Doc, Sec } from "@/components/legal";
 
-export const metadata = { title: "Imprint" };
+export const metadata = {
+  title: "Imprint",
+  description: "Who runs TOGETHER and how to contact the operator.",
+  alternates: { canonical: "/legal/imprint" },
+};
 
 export default function ImprintPage() {
   const op = env.operator;

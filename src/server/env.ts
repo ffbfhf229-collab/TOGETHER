@@ -38,6 +38,11 @@ export const env = {
     // On Render, RENDER_EXTERNAL_URL is the service's https://….onrender.com address.
     return (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000").replace(/\/$/, "");
   },
+  /** Google Search Console's HTML-tag token (the content="…" value only); ignored unless it looks like one. */
+  get googleSiteVerification() {
+    const raw = (process.env.GOOGLE_SITE_VERIFICATION ?? "").trim();
+    return /^[A-Za-z0-9_-]{10,100}$/.test(raw) ? raw : null;
+  },
   get secureCookies() {
     return this.appUrl.startsWith("https://");
   },

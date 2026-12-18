@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { collectionTests } from "./collections.mjs";
 import { verificationTests } from "./verification.mjs";
 import { economyTests } from "./economy.mjs";
+import { adsTests } from "./ads.mjs";
 import {
   Client, STRONG_PASSWORD, TEMP_PASSWORD, STRIPE_KEY, RENDER_KEY, GITHUB_TOKEN, SHA_LIVE, SHA_NEW, SHA_OLD,
   adminEnv, createFakeState, dropDatabase, seed, sessionIdOf, setupDatabase, startAdmin, startFakeProviders, stopAdmin, testKeys,
@@ -336,6 +337,9 @@ async function developmentTests(sql, fake, users) {
 
   console.log("\nCoins, Shop, Quests and Feedback");
   await economyTests({ step, sql, owner, client, users, expectStatus });
+
+  console.log("\nAds");
+  await adsTests({ step, sql, owner, client, expectStatus });
   await step("users can be listed, searched and opened", async () => {
     const all = await owner.get("/api/users");
     expectStatus(all, 200);

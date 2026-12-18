@@ -67,6 +67,7 @@ const NAV: { group: string; items: { href: string; label: string; icon: ReactNod
       { href: "/subscriptions", label: "Subscriptions", icon: <Repeat /> },
       { href: "/analytics", label: "Analytics", icon: <ChartColumn /> },
       { href: "/promotions", label: "Promotions", icon: <Megaphone /> },
+      { href: "/ads", label: "Ads", icon: <Megaphone /> },
     ],
   },
   {
@@ -97,6 +98,7 @@ const TITLES: [string, string, string][] = [
   ["/clubs", "Clubs", "Verification queue, visibility and membership"],
   ["/communities", "Communities", "Spaces, members and community moderation"],
   ["/promotions", "Promotions", "Paid placements and promotion delivery"],
+  ["/ads", "Ads", "Placements, campaigns and ad statistics for FREE members"],
   ["/notifications", "Notification center", "Live queues, security signals and platform attention"],
   ["/users/", "User profile", "Account, moderation history, activity and payments"],
   ["/users", "Users", "Search, filter and act on accounts"],

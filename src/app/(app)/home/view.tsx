@@ -20,6 +20,7 @@ import { FEED_KINDS, type FeedKind } from "@/lib/constants";
 import type { Post } from "@/lib/types";
 import { FeedTabs, type ListTab } from "./tabs";
 import { AdminShortcut } from "@/components/shell";
+import { SponsoredCard, adAfter, useAds } from "@/components/ads";
 
 type FeedPage = { items: Post[]; nextOffset: number | null; before: string; city?: string | null };
 type Tab = ListTab;
@@ -189,6 +190,7 @@ const EMPTY_BY_KIND: Record<Exclude<FeedKind, "all" | "video">, { icon: ReactNod
 };
 
 function PostList({ tab, kind }: { tab: Tab; kind: FeedKind }) {
+  const ads = useAds("feed");
   const q = `tab=${tab}${kind !== "all" ? `&kind=${kind}` : ""}`;
   const getKey = (i: number, prev: FeedPage | null) => {
     if (prev && prev.nextOffset === null) return null;
@@ -304,6 +306,10 @@ function PostList({ tab, kind }: { tab: Tab; kind: FeedKind }) {
           <Seen id={p.id} index={i % 8}>
             <PostCard post={p} onGone={(id) => setGone((g) => new Set(g).add(id))} />
           </Seen>
+          {(() => {
+            const ad = adAfter(i, ads);
+            return ad ? <SponsoredCard ad={ad} placement="feed" /> : null;
+          })()}
           {tab === "foryou" && kind === "all" && i === Math.min(2, posts.length - 1) && <div className="xl:hidden"><DiscoverInline /></div>}
         </Fragment>
       ))}

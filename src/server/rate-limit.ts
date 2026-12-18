@@ -51,6 +51,7 @@ export const LIMITS = {
   verification: { limit: 10, windowSec: 3600 },
   purchase: { limit: 30, windowSec: 600 },
   questClaim: { limit: 40, windowSec: 600 },
+  adTrack: { limit: 240, windowSec: 600 },
   feedback: { limit: 4, windowSec: 600 },
   feedbackDay: { limit: 12, windowSec: 86400 },
   assistant: { limit: 20, windowSec: 600 },

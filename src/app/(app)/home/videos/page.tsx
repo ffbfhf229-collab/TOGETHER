@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import useSWRInfinite from "swr/infinite";
 import { Bell, Clapperboard, RefreshCw } from "lucide-react";
@@ -11,6 +11,7 @@ import { ButtonLink, Button, Spinner } from "@/components/ui/core";
 import { errorMessage } from "@/lib/client";
 import type { Post } from "@/lib/types";
 import { FeedTabs } from "../tabs";
+import { SponsoredCard, adAfter, useAds } from "@/components/ads";
 
 type FeedPage = { items: Post[]; nextOffset: number | null; before: string };
 
@@ -35,6 +36,7 @@ export default function VideosPage() {
 }
 
 function VideoFeed() {
+  const videoAds = useAds("videos");
   const getKey = (i: number, prev: FeedPage | null) => {
     if (prev && prev.nextOffset === null) return null;
     if (i === 0) return `/api/feed?tab=foryou&kind=video`;
@@ -118,9 +120,15 @@ function VideoFeed() {
         </Frame>
       ) : (
         <>
-          {posts.map((p, i) => (
-            <FeedItem key={p.id} post={p} index={i} active={i === active} onActive={onActive} onGone={onGone} muted={muted} onToggleMute={() => setMuted((m) => !m)} />
-          ))}
+          {posts.map((p, i) => {
+            const ad = adAfter(i, videoAds);
+            return (
+              <Fragment key={p.id}>
+                <FeedItem post={p} index={i} active={i === active} onActive={onActive} onGone={onGone} muted={muted} onToggleMute={() => setMuted((m) => !m)} />
+                {ad && <Frame><SponsoredCard ad={ad} placement="videos" className="w-full max-w-sm rounded-2xl" /></Frame>}
+              </Fragment>
+            );
+          })}
           {hasMore ? (
             <Frame><Spinner className="size-7 text-white/70" /></Frame>
           ) : (

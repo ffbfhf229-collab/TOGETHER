@@ -20,11 +20,12 @@ export const metadata: Metadata = {
     siteName: APP_NAME,
     title: `${APP_NAME} — find your people`,
     description: DESCRIPTION,
-    url: "/",
   },
   twitter: { card: "summary_large_image", title: `${APP_NAME} — find your people`, description: DESCRIPTION },
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  // Google Search Console "HTML tag" verification: set GOOGLE_SITE_VERIFICATION to the token only.
+  ...(env.googleSiteVerification ? { verification: { google: env.googleSiteVerification } } : {}),
 };
 
 export const viewport: Viewport = {

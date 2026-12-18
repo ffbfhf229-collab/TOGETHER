@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { LoginForm } from "./form";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to TOGETHER to see your friends, messages, clubs and communities.",
+  alternates: { canonical: "/login" },
+};
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ banned?: string; reset?: string; next?: string }> }) {
   const sp = await searchParams;

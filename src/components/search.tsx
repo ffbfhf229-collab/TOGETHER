@@ -14,6 +14,7 @@ import { SEARCH_SCOPES, type SearchScope } from "@/lib/constants";
 import type { ClubSummary, CommunitySummary, EventItem, Interest, Post, SearchPerson, SearchResults } from "@/lib/types";
 import { Avatar, Chip, InterestIcon, InterestPill, Skeleton, Spinner } from "./ui/core";
 import { useUser } from "./providers";
+import { SponsoredCard, useAds } from "@/components/ads";
 
 /* ─── Opening search from anywhere ────────────────────────────────────────── */
 
@@ -141,6 +142,7 @@ function SearchDialog({ open, initialQuery, onClose }: { open: boolean; initialQ
 
 function SearchPanel({ initialQuery, onClose }: { initialQuery: string; onClose: () => void }) {
   const me = useUser();
+  const searchAds = useAds("search", 1);
   const [q, setQ] = useState(initialQuery);
   const [debounced, setDebounced] = useState(initialQuery.trim());
   const [scope, setScope] = useState<SearchScope>("all");
@@ -416,6 +418,11 @@ function SearchPanel({ initialQuery, onClose }: { initialQuery: string; onClose:
                 <Section title="Videos" more={scope === "all" && results.videos.length >= PREVIEW_COUNT.videos ? () => showAll("videos") : undefined}>
                   {results.videos.map((p) => <PostRow key={p.id} p={p} q={text} onGo={go} video />)}
                 </Section>
+              )}
+              {searchAds.ads[0] && (
+                <div className="px-3 pt-3">
+                  <SponsoredCard ad={searchAds.ads[0]} placement="search" />
+                </div>
               )}
             </div>
           )}

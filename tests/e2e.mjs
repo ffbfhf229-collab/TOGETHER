@@ -2097,6 +2097,65 @@ async function main() {
     // Stripe expires an unpaid first invoice after a day; until then it blocks a second checkout.
     expectStatus(await signWebhook(subscriptionEvent("customer.subscription.updated", { id: `sub_e2e_incomplete_${run}`, userId: ben.id, plan: "premium", status: "incomplete_expired" })), 200);
   });
+  // ─── Ads (migration 0031): FREE members only, first party, capped ─────────
+  const ad = {};
+  await step("ads: nothing is shown until a placement is on and a campaign runs", async () => {
+    await withSql(async (sql) => {
+      ad.placements = await sql`select key, enabled from public.ad_placements`;
+      await sql`update public.ad_placements set enabled = false`;
+    });
+    const none = await ben.get("/api/ads?placement=feed");
+    expectStatus(none, 200);
+    assert(none.body.ads.length === 0 && none.body.spacing === null, JSON.stringify(none.body));
+    await withSql(async (sql) => {
+      const [c] = await sql`insert into public.ad_campaigns (name, advertiser, headline, body, target_url, placements, starts_at, status, is_test, adults_only, daily_cap)
+        values (${`e2e-ad-${run}`}, 'TOGETHER test', 'Test placement', 'Checks where ads appear.', 'https://example.com/', array['feed','search'], now() - interval '1 hour', 'active', true, false, 2) returning id`;
+      ad.id = c.id;
+    });
+    const off = await ben.get("/api/ads?placement=feed");
+    assert(off.body.ads.length === 0, "a disabled placement must stay empty");
+    await withSql((sql) => sql`update public.ad_placements set enabled = true where key = 'feed'`);
+    const on = await ben.get("/api/ads?placement=feed&count=3");
+    expectStatus(on, 200);
+    const mine = on.body.ads.find((x) => x.id === ad.id);
+    assert(mine && mine.isTest === true && mine.advertiser === "TOGETHER test" && on.body.spacing === 6, JSON.stringify(on.body));
+    assert(!("dailyCap" in mine) && !("daily_cap" in mine) && !("priority" in mine), "only display fields reach the browser");
+    const search = await ben.get("/api/ads?placement=search");
+    assert(!search.body.ads.some((x) => x.id === ad.id), "search is still disabled");
+  });
+  await step("ads: only browsing placements exist; guests get nothing", async () => {
+    for (const p of ["chats", "messages", "login", "settings", "security"]) expectStatus(await ben.get(`/api/ads?placement=${p}`), 400, p);
+    expectStatus(await new Client("guest-ads").get("/api/ads?placement=feed"), 401, "guest");
+    expectStatus(await ben.post("/api/ads/track", { campaignId: ad.id, placement: "chats", kind: "impression" }), 400, "track in chats");
+  });
+  await step("ads: impressions are capped per member and day; a click needs an impression and counts once", async () => {
+    const click = () => ben.post("/api/ads/track", { campaignId: ad.id, placement: "feed", kind: "click" });
+    const seen = () => ben.post("/api/ads/track", { campaignId: ad.id, placement: "feed", kind: "impression" });
+    assert((await click()).body.counted === false, "a click without an impression must not count");
+    assert((await seen()).body.counted === true, "1st impression");
+    assert((await seen()).body.counted === true, "2nd impression");
+    assert((await seen()).body.counted === false, "3rd impression is over the daily cap of 2");
+    const after = await ben.get("/api/ads?placement=feed&count=3");
+    assert(!after.body.ads.some((x) => x.id === ad.id), "a capped campaign is not served again today");
+    assert((await click()).body.counted === true, "1st click");
+    assert((await click()).body.counted === false, "2nd click the same day");
+    const [st] = await withSql((sql) => sql`select sum(impressions)::int as i, sum(clicks)::int as c from public.ad_stats_daily where campaign_id = ${ad.id}`);
+    assert(st.i === 2 && st.c === 1, JSON.stringify(st));
+    expectStatus(await ben.post("/api/ads/track", { campaignId: ad.id, placement: "feed", kind: "view" }), 400, "unknown kind");
+  });
+  await step("ads: draft, paused, future, ended and adults-only campaigns are not served to the wrong people", async () => {
+    const served = async (who = cara) => (await who.get("/api/ads?placement=feed&count=3")).body.ads.some((x) => x.id === ad.id);
+    assert(await served(), "cara (adult, FREE) sees the running campaign");
+    for (const [status, starts, ends] of [["draft", "-1 hour", null], ["paused", "-1 hour", null], ["active", "1 day", null], ["active", "-2 days", "-1 day"]]) {
+      await withSql((sql) => sql`update public.ad_campaigns set status = ${status}, starts_at = now() + ${starts}::interval, ends_at = ${ends ? sql`now() + ${ends}::interval` : null} where id = ${ad.id}`);
+      assert(!(await served()), `${status} ${starts}..${ends} must not be served`);
+    }
+    await withSql((sql) => sql`update public.ad_campaigns set status = 'active', starts_at = now() - interval '1 hour', ends_at = null, adults_only = true where id = ${ad.id}`);
+    assert(await served(), "adult sees an adults-only campaign");
+    assert(!(await served(tim)), "a member under 18 never sees an adults-only campaign");
+    const t = await tim.post("/api/ads/track", { campaignId: ad.id, placement: "feed", kind: "impression" });
+    assert(t.status === 200 && t.body.counted === false, JSON.stringify(t.body));
+  });
   await step("TOGETHER PREMIUM subscription → unlimited posts", async () => {
     if (!webhooksOn) throw new Error("skipped: webhooks unavailable");
     const r = await signWebhook(storedSub("customer.subscription.created", { id: premiumSub, userId: anna.id, plan: "premium" }));
@@ -2104,6 +2163,22 @@ async function main() {
     const me = await anna.get("/api/auth/me");
     assert(me.body.user.plan === "premium", me.body.user.plan);
     for (const n of [3, 4]) expectStatus(await anna.post("/api/posts", { type: "text", body: `Post number ${n} with Premium` }), 200, `post ${n}`);
+  });
+  await step("ads: PREMIUM (from the Stripe webhook) is never served or tracked, also in the database itself", async () => {
+    if (!webhooksOn) throw new Error("skipped: webhooks unavailable");
+    const r = await anna.get("/api/ads?placement=feed&count=3");
+    expectStatus(r, 200);
+    assert(r.body.ads.length === 0, JSON.stringify(r.body));
+    const t = await anna.post("/api/ads/track", { campaignId: ad.id, placement: "feed", kind: "impression" });
+    assert(t.status === 200 && t.body.counted === false, JSON.stringify(t.body));
+    // Bypass the app: the database function alone must refuse an ad-free member.
+    const rows = await withSql((sql) => sql.begin(async (tx) => {
+      await tx`select set_config('app.user_id', ${anna.id}, true)`;
+      return tx`select * from app.ad_serve('feed', 3)`;
+    }));
+    assert(rows.length === 0, "app.ad_serve served an ad to PREMIUM");
+    const [n] = await withSql((sql) => sql`select count(*)::int as n from public.ad_user_daily where user_id = ${anna.id}`);
+    assert(n.n === 0, "nothing is recorded for an ad-free member");
   });
   await step("webhook is idempotent", async () => {
     if (!webhooksOn) throw new Error("skipped: webhooks unavailable");
@@ -2198,6 +2273,18 @@ async function main() {
     expectStatus(b, 200);
     const club = b.body.clubs?.find((c) => c.id === ids.club.id);
     assert(!club || club.planActive, "cancelling Premium must not touch TOGETHER CLUB");
+  });
+  await step("ads: back on Free after cancelling, ads return; test campaign removed", async () => {
+    try {
+      if (!webhooksOn) throw new Error("skipped: webhooks unavailable");
+      const r = await anna.get("/api/ads?placement=feed&count=3");
+      assert(r.body.ads.some((x) => x.id === ad.id), "FREE again → ads again");
+    } finally {
+      await withSql(async (sql) => {
+        if (ad.id) await sql`delete from public.ad_campaigns where id = ${ad.id}`;
+        for (const p of ad.placements ?? []) await sql`update public.ad_placements set enabled = ${p.enabled} where key = ${p.key}`;
+      });
+    }
   });
   await step("legacy Plus and Master subscriptions keep their benefits; Plus can move to Premium", async () => {
     needsFake();

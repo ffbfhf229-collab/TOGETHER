@@ -3,7 +3,11 @@ import { env } from "@/server/env";
 import { Doc, Sec } from "@/components/legal";
 import { PLANS, POLICY_VERSION, formatEuro } from "@/lib/constants";
 
-export const metadata = { title: "Terms of service" };
+export const metadata = {
+  title: "Terms of service",
+  description: "The rules for using TOGETHER, its paid plans, Coins and your account.",
+  alternates: { canonical: "/legal/terms" },
+};
 
 export default function TermsPage() {
   const op = env.operator;

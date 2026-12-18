@@ -48,6 +48,8 @@ export async function runMaintenance() {
       await tx`delete from public.post_views where viewed_at < now() - interval '90 days'`;
       await tx`delete from public.notifications where created_at < now() - interval '180 days'`;
       await tx`delete from public.friend_search_actions where created_at < now() - interval '30 days'`;
+      // Per-member ad counts (daily cap only) go after 14 days, as the privacy policy says.
+      await tx`select app.ad_prune()`;
       // Trust & Safety and AI retention: contact-filter decisions keep no message text and go after 90 days
       // (disputed ones once reviewed); AI conversations untouched for 180 days are deleted; restrictions end.
       await tx`delete from public.contact_filter_events where created_at < now() - interval '90 days' and (disputed_at is null or outcome is not null)`;

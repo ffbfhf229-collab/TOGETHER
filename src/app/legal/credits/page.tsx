@@ -1,6 +1,10 @@
 import { Doc, Sec } from "@/components/legal";
 
-export const metadata = { title: "Credits" };
+export const metadata = {
+  title: "Credits",
+  description: "The photographers and open-source projects TOGETHER is built with.",
+  alternates: { canonical: "/legal/credits" },
+};
 
 const PHOTOS = [
   ["Friends together", "Simi Iluyomade", "tvbxqXI5mmo"],
